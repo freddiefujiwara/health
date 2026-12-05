@@ -8,7 +8,7 @@ import { useAppShellViewModel } from "@/features/app/useAppShellViewModel";
 import { formatShareExpiry } from "@/domain/share";
 
 const uiStore = useUiStore();
-const { themeLabel, privacyLabel } = storeToRefs(uiStore);
+const { privacyLabel } = storeToRefs(uiStore);
 uiStore.applyToDocument();
 
 const { error, source } = useHealthData();
@@ -57,11 +57,11 @@ watch(
           <button v-if="!healthStore.shareMode" class="theme-toggle" type="button" @click="uiStore.togglePrivacy">
             {{ privacyLabel }}
           </button>
-          <button class="theme-toggle" type="button" @click="uiStore.toggleTheme">
-            {{ themeLabel }}
+          <button class="icon-button" type="button" title="テーマ切り替え" @click="uiStore.toggleTheme">
+            ◐
           </button>
-          <button v-if="idToken" class="theme-toggle" type="button" @click="logout">
-            ログアウト
+          <button v-if="idToken" class="icon-button" type="button" title="サインアウト" @click="logout">
+            ⎋
           </button>
         </div>
       </div>

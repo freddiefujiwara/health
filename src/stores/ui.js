@@ -16,7 +16,6 @@ export const useUiStore = defineStore("ui", {
     privacySuspended: false,
   }),
   getters: {
-    themeLabel: (state) => (state.theme === "light" ? "ダーク" : "ライト"),
     privacyLabel: (state) => (state.privateMode ? "数値を表示" : "数値を隠す"),
   },
   actions: {
