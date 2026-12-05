@@ -115,7 +115,7 @@ describe("app shell", () => {
     await router.isReady();
     await wrapper.vm.$nextTick();
     const buttons = wrapper.findAll("button");
-    expect(buttons.some((b) => b.text() === "ログアウト")).toBe(true);
+    expect(buttons.some((b) => b.attributes("title") === "サインアウト")).toBe(true);
   });
 
   it("shows the share-expired screen in share mode without data", async () => {

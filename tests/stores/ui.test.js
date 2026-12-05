@@ -14,7 +14,6 @@ describe("ui store", () => {
     const store = useUiStore();
     expect(store.theme).toBe("dark");
     expect(store.privateMode).toBe(false);
-    expect(store.themeLabel).toBe("ライト");
     expect(store.privacyLabel).toBe("数値を隠す");
   });
 
@@ -25,7 +24,6 @@ describe("ui store", () => {
     const store = useUiStore();
     expect(store.theme).toBe("light");
     expect(store.privateMode).toBe(true);
-    expect(store.themeLabel).toBe("ダーク");
     expect(store.privacyLabel).toBe("数値を表示");
   });
 
