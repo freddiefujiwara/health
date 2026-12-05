@@ -48,6 +48,7 @@ async function issue() {
   busy.value = true;
   busyAction.value = "issue";
   actionError.value = "";
+  copyFailed.value = false;
   copied.value = false;
   try {
     await store.issueShare();
@@ -63,6 +64,7 @@ async function revoke() {
   busy.value = true;
   busyAction.value = "revoke";
   actionError.value = "";
+  copyFailed.value = false;
   try {
     await store.revokeShare();
   } catch (error) {
@@ -73,13 +75,24 @@ async function revoke() {
   }
 }
 
+const shareCopyInput = ref(null);
+const copyFailed = ref(false);
+
 async function copyUrl() {
+  const url = shareUrl.value;
+  if (!url) return;
+  let success = false;
   try {
-    await navigator.clipboard.writeText(shareUrl.value);
-    copied.value = true;
+    await navigator.clipboard.writeText(url);
+    success = true;
   } catch {
-    copied.value = false;
+    shareCopyInput.value?.focus();
+    shareCopyInput.value?.select();
+    try { success = !!shareCopyInput.value && document.execCommand("copy") === true; } catch { /* manual copy */ }
   }
+  if (shareUrl.value !== url) return;
+  copied.value = success;
+  copyFailed.value = !success;
 }
 
 onMounted(() => {
@@ -105,6 +118,7 @@ onUnmounted(() => {
       <span class="spinner" aria-hidden="true" />サーバーと通信しています…
     </p>
     <p v-if="actionError" class="error">{{ actionError }}</p>
+    <p v-if="copyFailed" class="error" role="status">コピーできませんでした。URLを長押ししてコピーしてください。</p>
 
     <template v-if="issued">
       <p>
@@ -113,6 +127,7 @@ onUnmounted(() => {
       </p>
       <p v-if="secondsLeft > 0">
         <input
+          ref="shareCopyInput"
           class="share-url-input"
           type="text"
           readonly
