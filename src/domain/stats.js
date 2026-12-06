@@ -342,7 +342,11 @@ const BODY_CHANGE_METRICS = [
 // story of a single measurement ("fat flat, muscle and water down")
 // is visible at a glance. Rows without a finite weight do not count
 // as measurements. Returns null when fewer than two measurements
-// exist; metrics missing on either side are skipped.
+// exist. A metric the latest measurement did not record (e.g. a
+// weight-only home scale reading) carries the previous value
+// forward with delta 0 and carried: true, so the card stays on the
+// latest measurement instead of falling back to an older full one.
+// Metrics missing on the previous side are skipped.
 export function bodyCompositionChanges(rows) {
   const measured = (rows ?? []).filter((r) => r && Number.isFinite(r.weightKg));
   if (measured.length < 2) {
@@ -352,15 +356,17 @@ export function bodyCompositionChanges(rows) {
   const previous = measured[measured.length - 2];
   const changes = [];
   for (const metric of BODY_CHANGE_METRICS) {
-    const current = latest[metric.key];
     const before = previous[metric.key];
-    if (!Number.isFinite(current) || !Number.isFinite(before)) {
+    if (!Number.isFinite(before)) {
       continue;
     }
+    const measuredValue = latest[metric.key];
+    const carried = !Number.isFinite(measuredValue);
+    const current = carried ? before : measuredValue;
     const factor = 10 ** metric.digits;
     const delta = Math.round((current - before) * factor) / factor;
     const tone = delta === 0 ? "flat" : (delta < 0) === metric.downIsGood ? "good" : "warn";
-    changes.push({ ...metric, current, delta, tone });
+    changes.push({ ...metric, current, delta, tone, carried });
   }
   return { date: latest.date, previousDate: previous.date, changes };
 }
@@ -401,4 +407,21 @@ export function weightComposition(rows) {
         unknownKg: 0,
       };
     });
+}
+
+// Keep only points from the year ending at the latest point, so a
+// years-old measurement does not sit next to recent ones on the
+// chart. Points carry a date (or timestamp) string; unparseable
+// dates are dropped.
+export function withinLastYear(points) {
+  const dated = (points ?? [])
+    .map((p) => ({ point: p, time: Date.parse(p?.date) }))
+    .filter((e) => Number.isFinite(e.time));
+  if (!dated.length) {
+    return [];
+  }
+  const latest = Math.max(...dated.map((e) => e.time));
+  const cutoff = new Date(latest);
+  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  return dated.filter((e) => e.time >= cutoff.getTime()).map((e) => e.point);
 }

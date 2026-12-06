@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { useHealthData } from "@/composables/useHealthData";
 import StackedBarChart from "@/components/StackedBarChart.vue";
 import { formatDecimal, formatInteger } from "@/domain/format";
-import { bodyCompositionChanges, weightComposition } from "@/domain/stats";
+import { bodyCompositionChanges, weightComposition, withinLastYear } from "@/domain/stats";
 
 const { data } = useHealthData();
 
@@ -11,8 +11,11 @@ const body = computed(() => data.value?.bodyComposition ?? []);
 const tanita = computed(() => body.value.filter((row) => row.measurementType === "TANITA"));
 const rowsDesc = computed(() => [...body.value].reverse());
 
-const changes = computed(() => bodyCompositionChanges(tanita.value));
+const changes = computed(() => bodyCompositionChanges(body.value));
 const deltaText = (c) => {
+  if (c.carried) {
+    return "前回と同じ（引き継ぎ）";
+  }
   if (c.delta === 0) {
     return "前回と同じ";
   }
@@ -20,11 +23,13 @@ const deltaText = (c) => {
   return `前回比 ${sign}${formatDecimal(Math.abs(c.delta), c.digits)}${c.unit ? ` ${c.unit}` : ""}`;
 };
 
-const compositionPoints = computed(() => weightComposition(body.value));
+const compositionPoints = computed(() => withinLastYear(weightComposition(body.value)));
 const fatLinePoints = computed(() =>
-  body.value
-    .map((r) => ({ date: r.measuredAt || r.date, value: r.bodyFatPercent }))
-    .filter((p) => Number.isFinite(p.value)),
+  withinLastYear(
+    body.value
+      .map((r) => ({ date: r.measuredAt || r.date, value: r.bodyFatPercent }))
+      .filter((p) => Number.isFinite(p.value)),
+  ),
 );
 
 const segmentLabels = {
@@ -45,7 +50,7 @@ const latestSegments = computed(() =>
     <section v-if="changes" class="chart-card changes-card">
       <h2 class="section-title">前回からの変化（{{ changes.previousDate }} → {{ changes.date }}）</h2>
       <div class="change-grid">
-        <div v-for="c in changes.changes" :key="c.key" class="change-item">
+        <div v-for="c in changes.changes" :key="c.key" class="change-item" :class="{ 'change-carried': c.carried }">
           <div class="change-label">{{ c.label }}</div>
           <div class="change-value">
             <span :class="{ 'amount-value': c.masked }">{{ formatDecimal(c.current, c.digits) }}{{ c.unit ? ` ${c.unit}` : "" }}</span>
@@ -148,6 +153,9 @@ const latestSegments = computed(() =>
 }
 .change-delta {
   font-size: 12px;
+}
+.change-carried .change-value {
+  opacity: 0.55;
 }
 .tone-good {
   color: #22c55e;
