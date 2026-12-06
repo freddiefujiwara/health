@@ -20,10 +20,10 @@ const deltaText = (c) => {
   return `前回比 ${sign}${formatDecimal(Math.abs(c.delta), c.digits)}${c.unit ? ` ${c.unit}` : ""}`;
 };
 
-const compositionPoints = computed(() => weightComposition(tanita.value));
+const compositionPoints = computed(() => weightComposition(body.value));
 const fatLinePoints = computed(() =>
-  tanita.value
-    .map((r) => ({ date: r.date, value: r.bodyFatPercent }))
+  body.value
+    .map((r) => ({ date: r.measuredAt || r.date, value: r.bodyFatPercent }))
     .filter((p) => Number.isFinite(p.value)),
 );
 
@@ -70,6 +70,7 @@ const latestSegments = computed(() =>
           <span><i class="dot dot-fat"></i>脂肪量</span>
           <span><i class="dot dot-muscle"></i>筋肉量</span>
           <span><i class="dot dot-other"></i>その他（水分・タンパク質・骨など）</span>
+          <span><i class="dot dot-unknown"></i>内訳なし（体重のみ）</span>
           <span><i class="dot dot-line"></i>体脂肪率（右軸）</span>
         </div>
         <p class="composition-note">バーの高さが体重です。減った分が脂肪か筋肉かが見分けられます。青い線が体脂肪率（右軸）です。</p>
@@ -179,6 +180,9 @@ const latestSegments = computed(() =>
 }
 .dot-other {
   background: #64748b;
+}
+.dot-unknown {
+  background: #475569;
 }
 .dot-line {
   background: #38bdf8;

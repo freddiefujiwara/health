@@ -412,19 +412,25 @@ describe("weightComposition", () => {
       { date: "2026-11-21", weightKg: 88.9, fatMassKg: 26.1, muscleMassKg: 59.6, leanMassKg: 62.8 },
     ];
     expect(weightComposition(rows)).toEqual([
-      { date: "2026-07-25", totalKg: 99.7, fatKg: 34.5, muscleKg: 61.8, otherKg: 3.4 },
-      { date: "2026-11-21", totalKg: 88.9, fatKg: 26.1, muscleKg: 59.6, otherKg: 3.2 },
+      { date: "2026-07-25", totalKg: 99.7, fatKg: 34.5, muscleKg: 61.8, otherKg: 3.4, unknownKg: 0 },
+      { date: "2026-11-21", totalKg: 88.9, fatKg: 26.1, muscleKg: 59.6, otherKg: 3.2, unknownKg: 0 },
     ]);
   });
 
-  it("skips rows missing any part and tolerates empty input", () => {
+  it("keeps weight-only rows as an unknown segment and tolerates empty input", () => {
     expect(weightComposition([])).toEqual([]);
     expect(weightComposition(null)).toEqual([]);
     expect(
       weightComposition([
-        { date: "2026-01-01", weightKg: 90, fatMassKg: 30, muscleMassKg: 55 },
+        { date: "2026-01-01", measuredAt: "2026-01-01T08:00:00+09:00", weightKg: 80 },
+        { date: "2026-01-01", measuredAt: "2026-01-01T21:00:00+09:00", weightKg: 79 },
         { date: "2026-02-01", weightKg: 89, fatMassKg: 29, muscleMassKg: 55, leanMassKg: 60 },
+        { date: "2026-03-01", fatMassKg: 28 },
       ]),
-    ).toEqual([{ date: "2026-02-01", totalKg: 89, fatKg: 29, muscleKg: 55, otherKg: 5 }]);
+    ).toEqual([
+      { date: "2026-01-01T08:00:00+09:00", totalKg: 80, fatKg: 0, muscleKg: 0, otherKg: 0, unknownKg: 80 },
+      { date: "2026-01-01T21:00:00+09:00", totalKg: 79, fatKg: 0, muscleKg: 0, otherKg: 0, unknownKg: 79 },
+      { date: "2026-02-01", totalKg: 89, fatKg: 29, muscleKg: 55, otherKg: 5, unknownKg: 0 },
+    ]);
   });
 });
