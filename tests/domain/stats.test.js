@@ -9,6 +9,7 @@ import {
   goalProgressPercent,
   goalReachDate,
   latestOf,
+  latestWithCarriedForward,
   movingAverage,
   predictWeightKg,
   projectionPoints,
@@ -451,6 +452,52 @@ describe("weightComposition", () => {
       { date: "2026-01-01T21:00:00+09:00", totalKg: 79, fatKg: 0, muscleKg: 0, otherKg: 0, unknownKg: 79 },
       { date: "2026-02-01", totalKg: 89, fatKg: 29, muscleKg: 55, otherKg: 5, unknownKg: 0 },
     ]);
+  });
+});
+
+describe("latestWithCarriedForward", () => {
+  it("returns null without measurements and tolerates empty input", () => {
+    expect(latestWithCarriedForward([], ["bodyFatPercent"])).toBeNull();
+    expect(latestWithCarriedForward(null, ["bodyFatPercent"])).toBeNull();
+    expect(latestWithCarriedForward([{ date: "2026-01-01" }], [])).toBeNull();
+  });
+
+  it("uses the latest row as-is when it recorded the metrics", () => {
+    const result = latestWithCarriedForward(
+      [
+        { date: "2026-01-01", weightKg: 82, bodyFatPercent: 26 },
+        { date: "2026-01-08", weightKg: 81, bodyFatPercent: 25 },
+      ],
+      ["bodyFatPercent"],
+    );
+    expect(result).toMatchObject({ date: "2026-01-08", weightKg: 81, bodyFatPercent: 25 });
+    expect(result.carriedKeys).toEqual([]);
+  });
+
+  it("carries missing metrics from the most recent earlier row that has them", () => {
+    const result = latestWithCarriedForward(
+      [
+        { date: "2026-01-01", weightKg: 82, bodyFatPercent: 26, muscleMassKg: 52, visceralFatLevel: 12 },
+        { date: "2026-01-08", weightKg: 81, muscleMassKg: 51 },
+        { date: "2026-01-15", weightKg: 80.5 },
+      ],
+      ["bodyFatPercent", "muscleMassKg", "visceralFatLevel", "smi"],
+    );
+    expect(result).toMatchObject({
+      date: "2026-01-15",
+      weightKg: 80.5,
+      bodyFatPercent: 26,
+      muscleMassKg: 51,
+      visceralFatLevel: 12,
+    });
+    expect(result.carriedKeys).toEqual(["bodyFatPercent", "muscleMassKg", "visceralFatLevel"]);
+    expect(result.smi).toBeUndefined();
+  });
+
+  it("tolerates a missing keys list", () => {
+    const result = latestWithCarriedForward([{ date: "2026-01-01", weightKg: 80 }], null);
+    expect(result).toMatchObject({ date: "2026-01-01", weightKg: 80 });
+    expect(result.carriedKeys).toEqual([]);
   });
 });
 
