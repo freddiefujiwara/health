@@ -19,6 +19,7 @@ import {
   weekdayIntakeAverages,
   weightComposition,
   weeklyBalanceProjection,
+  withinLastYear,
 } from "../../src/domain/stats";
 
 describe("stats helpers", () => {
@@ -403,6 +404,24 @@ describe("bodyCompositionChanges", () => {
     expect(result.changes[0]).toMatchObject({ delta: 1, tone: "warn" });
     expect(result.changes[1]).toMatchObject({ delta: 1.5, tone: "good" });
   });
+
+  it("carries previous values forward when the latest row is weight-only", () => {
+    const result = bodyCompositionChanges([
+      {
+        date: "2026-01-01", weightKg: 80, fatMassKg: 20, muscleMassKg: 50,
+        bodyWaterKg: 40, leanMassKg: 60, bodyFatPercent: 25, visceralFatLevel: 10, smi: 8,
+      },
+      { date: "2026-01-08", weightKg: 79.5 },
+    ]);
+    expect(result.date).toBe("2026-01-08");
+    expect(result.previousDate).toBe("2026-01-01");
+    const byKey = Object.fromEntries(result.changes.map((c) => [c.key, c]));
+    expect(byKey.weightKg).toMatchObject({ current: 79.5, delta: -0.5, carried: false });
+    expect(byKey.fatMassKg).toMatchObject({ current: 20, delta: 0, tone: "flat", carried: true });
+    expect(byKey.muscleMassKg).toMatchObject({ current: 50, delta: 0, carried: true });
+    expect(byKey.smi).toMatchObject({ current: 8, delta: 0, carried: true });
+    expect(result.changes).toHaveLength(8);
+  });
 });
 
 describe("weightComposition", () => {
@@ -432,5 +451,23 @@ describe("weightComposition", () => {
       { date: "2026-01-01T21:00:00+09:00", totalKg: 79, fatKg: 0, muscleKg: 0, otherKg: 0, unknownKg: 79 },
       { date: "2026-02-01", totalKg: 89, fatKg: 29, muscleKg: 55, otherKg: 5, unknownKg: 0 },
     ]);
+  });
+});
+
+describe("withinLastYear", () => {
+  it("keeps only points from the year ending at the latest point", () => {
+    const points = [
+      { date: "2020-01-01", totalKg: 90 },
+      { date: "2026-01-01", totalKg: 85 },
+      { date: "2026-06-01", totalKg: 82 },
+      { date: "2026-12-01T08:00:00+09:00", totalKg: 80 },
+      { date: "not-a-date", totalKg: 70 },
+    ];
+    expect(withinLastYear(points).map((p) => p.totalKg)).toEqual([85, 82, 80]);
+  });
+
+  it("tolerates empty input", () => {
+    expect(withinLastYear([])).toEqual([]);
+    expect(withinLastYear(null)).toEqual([]);
   });
 });

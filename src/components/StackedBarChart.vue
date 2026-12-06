@@ -80,11 +80,19 @@ function render() {
     return;
   }
 
+  // Time-proportional axis: bars sit at their measurement date, so
+  // the gap between bars reads as elapsed time.
+  const times = data.map((d) => new Date(d.date).getTime());
+  const [minTime, maxTime] = d3.extent(times);
+  const span = Math.max(maxTime - minTime, 30 * 24 * 60 * 60 * 1000);
   const x = d3
-    .scaleBand()
-    .domain(data.map((d) => d.date))
-    .range([margin.left, w - margin.right])
-    .padding(0.15);
+    .scaleTime()
+    .domain([new Date(minTime - span * 0.04), new Date(maxTime + span * 0.04)])
+    .range([margin.left, w - margin.right]);
+  const centers = times.map((t) => x(new Date(t)));
+  const gaps = centers.slice(1).map((c, i) => c - centers[i]).filter((g) => g > 0);
+  const barWidth = Math.max(4, Math.min(48, (gaps.length ? Math.min(...gaps) : 64) * 0.7));
+  const xCenter = (d) => x(new Date(d.date));
   const y = d3
     .scaleLinear()
     .domain([0, d3.max(data, (d) => d.totalKg)])
@@ -98,8 +106,8 @@ function render() {
     .call(
       d3
         .axisBottom(x)
-        .tickValues(tickDates)
-        .tickFormat((d) => d.slice(5, 10).replace("-", "/")),
+        .tickValues(tickDates.map((d) => new Date(d)))
+        .tickFormat(d3.timeFormat("%m/%d")),
     )
     .selectAll("text")
     .attr("fill", "#94a3b8");
@@ -124,16 +132,16 @@ function render() {
       svg
         .append("rect")
         .attr("class", `segment segment-${seg.key}`)
-        .attr("x", x(d.date))
-        .attr("width", x.bandwidth())
+        .attr("x", xCenter(d) - barWidth / 2)
+        .attr("width", barWidth)
         .attr("y", yTop)
         .attr("height", Math.max(0, yBottom - yTop))
         .attr("fill", seg.color);
-      if (yBottom - yTop >= 14) {
+      if (yBottom - yTop >= 14 && barWidth >= 28) {
         svg
           .append("text")
           .attr("class", "amount-value segment-label")
-          .attr("x", x(d.date) + 6)
+          .attr("x", xCenter(d) - barWidth / 2 + 6)
           .attr("y", (yTop + yBottom) / 2 + 3)
           .attr("text-anchor", "start")
           .attr("fill", seg.textColor)
@@ -146,7 +154,7 @@ function render() {
     svg
       .append("text")
       .attr("class", "amount-value total-label")
-      .attr("x", x(d.date) + x.bandwidth() / 2)
+      .attr("x", xCenter(d))
       .attr("y", y(d.totalKg) - 5)
       .attr("text-anchor", "middle")
       .attr("fill", "#e2e8f0")
@@ -158,7 +166,7 @@ function render() {
 
   if (hasLine) {
     const lineData = props.linePoints.filter(
-      (p) => p && Number.isFinite(p.value) && x(p.date) !== undefined,
+      (p) => p && Number.isFinite(p.value) && Number.isFinite(Date.parse(p.date)),
     );
     const yRight = d3
       .scaleLinear()
@@ -174,7 +182,7 @@ function render() {
     svg.selectAll(".domain, .tick line").attr("stroke", "#334155");
     const line = d3
       .line()
-      .x((d) => x(d.date) + x.bandwidth() / 2)
+      .x((d) => xCenter(d))
       .y((d) => yRight(d.value));
     svg
       .append("path")
@@ -198,7 +206,7 @@ function render() {
       .data(lineData)
       .join("circle")
       .attr("class", "line-dot")
-      .attr("cx", (d) => x(d.date) + x.bandwidth() / 2)
+      .attr("cx", (d) => xCenter(d))
       .attr("cy", (d) => yRight(d.value))
       .attr("r", 3.5)
       .attr("fill", props.lineColor)
@@ -210,7 +218,7 @@ function render() {
       .data(lineData)
       .join("text")
       .attr("class", "line-value")
-      .attr("x", (d) => x(d.date) + x.bandwidth() / 2)
+      .attr("x", (d) => xCenter(d))
       .attr("y", (d) => yRight(d.value) - 9)
       .attr("text-anchor", "middle")
       .attr("fill", props.lineColor)
@@ -228,14 +236,14 @@ function render() {
     .data(data)
     .join("rect")
     .attr("class", "hit")
-    .attr("x", (d) => x(d.date))
-    .attr("width", x.bandwidth())
+    .attr("x", (d) => xCenter(d) - barWidth / 2)
+    .attr("width", barWidth)
     .attr("y", margin.top)
     .attr("height", h - margin.bottom - margin.top)
     .attr("fill", "transparent")
     .style("cursor", "pointer")
     .on("pointerenter pointerdown", (event, d) => {
-      showTooltip(d, x(d.date) + x.bandwidth() / 2, y(d.totalKg));
+      showTooltip(d, xCenter(d), y(d.totalKg));
     });
 
   svg.on("pointerleave", hideTooltip);
