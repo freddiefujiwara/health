@@ -25,6 +25,7 @@ const SEGMENTS = [
   { key: "fatKg", color: "#f59e0b", textColor: "#111827" },
   { key: "muscleKg", color: "#22c55e", textColor: "#052e16" },
   { key: "otherKg", color: "#64748b", textColor: "#f1f5f9" },
+  { key: "unknownKg", color: "#475569", textColor: "#f1f5f9" },
 ];
 
 function showTooltip(datum, cx, cy) {
@@ -32,10 +33,12 @@ function showTooltip(datum, cx, cy) {
     left: cx,
     top: cy,
     below: cy < 76,
-    dateText: datum.date.replaceAll("-", "/"),
+    dateText: datum.date.slice(0, 10).replaceAll("-", "/"),
     valueText:
       `${formatChartValue(datum.totalKg)}${props.unit}` +
-      `（脂肪 ${formatDecimal(datum.fatKg)}・筋肉 ${formatDecimal(datum.muscleKg)}・その他 ${formatDecimal(datum.otherKg)}）`,
+      (datum.unknownKg > 0
+        ? "（内訳なし）"
+        : `（脂肪 ${formatDecimal(datum.fatKg)}・筋肉 ${formatDecimal(datum.muscleKg)}・その他 ${formatDecimal(datum.otherKg)}）`),
   };
 }
 
@@ -96,7 +99,7 @@ function render() {
       d3
         .axisBottom(x)
         .tickValues(tickDates)
-        .tickFormat((d) => d.slice(5).replace("-", "/")),
+        .tickFormat((d) => d.slice(5, 10).replace("-", "/")),
     )
     .selectAll("text")
     .attr("fill", "#94a3b8");
@@ -112,7 +115,10 @@ function render() {
   for (const d of data) {
     let base = 0;
     for (const seg of SEGMENTS) {
-      const value = d[seg.key];
+      const value = d[seg.key] ?? 0;
+      if (!value) {
+        continue;
+      }
       const yTop = y(base + value);
       const yBottom = y(base);
       svg

@@ -50,6 +50,7 @@ function normalizeBodyComposition(rows) {
     .filter((row) => row && row.date)
     .map((row) => ({
       date: toText(row.date),
+      measuredAt: toText(row.measured_at),
       measurementType: toText(row.measurement_type),
       weightKg: toNumber(row.weight_kg),
       bmi: toNumber(row.bmi),
@@ -65,7 +66,11 @@ function normalizeBodyComposition(rows) {
       smi: toNumber(row.smi),
       legMuscleScore: toNumber(row.leg_muscle_score),
     }))
-    .sort(byDateAsc);
+    .sort((a, b) => {
+      const ka = a.measuredAt || a.date;
+      const kb = b.measuredAt || b.date;
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
 }
 
 function normalizeDailyNutrition(rows) {

@@ -369,22 +369,36 @@ export function bodyCompositionChanges(rows) {
 // muscle mass, and everything else in lean mass (water, protein,
 // bone). The three parts add up to the measured weight, so a stacked
 // bar per measurement shows whether a weight change came from fat or
-// from muscle. Rows missing any part are skipped.
+// from muscle. Rows with only a weight (no composition breakdown,
+// e.g. a home scale reading) are kept as a single unknownKg segment
+// so the weight itself still shows. The point date is the measured-at
+// timestamp when present, so same-day measurements stay separate bars.
 export function weightComposition(rows) {
   return (rows ?? [])
-    .filter(
-      (r) =>
-        r &&
-        Number.isFinite(r.weightKg) &&
+    .filter((r) => r && Number.isFinite(r.weightKg))
+    .map((r) => {
+      const date = r.measuredAt || r.date;
+      const hasComposition =
         Number.isFinite(r.fatMassKg) &&
         Number.isFinite(r.muscleMassKg) &&
-        Number.isFinite(r.leanMassKg),
-    )
-    .map((r) => ({
-      date: r.date,
-      totalKg: r.weightKg,
-      fatKg: r.fatMassKg,
-      muscleKg: r.muscleMassKg,
-      otherKg: Math.round((r.leanMassKg - r.muscleMassKg) * 10) / 10,
-    }));
+        Number.isFinite(r.leanMassKg);
+      if (!hasComposition) {
+        return {
+          date,
+          totalKg: r.weightKg,
+          fatKg: 0,
+          muscleKg: 0,
+          otherKg: 0,
+          unknownKg: r.weightKg,
+        };
+      }
+      return {
+        date,
+        totalKg: r.weightKg,
+        fatKg: r.fatMassKg,
+        muscleKg: r.muscleMassKg,
+        otherKg: Math.round((r.leanMassKg - r.muscleMassKg) * 10) / 10,
+        unknownKg: 0,
+      };
+    });
 }
