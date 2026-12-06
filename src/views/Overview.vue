@@ -11,23 +11,32 @@ import {
   goalProgressPercent,
   goalReachDate,
   KCAL_PER_KG,
-  latestOf,
+  latestWithCarriedForward,
   predictWeightKg,
   weeklyBalanceProjection,
   recentRows,
   remainingToGoal,
+  withinLastYear,
 } from "@/domain/stats";
 
 const { data, store } = useHealthData();
 
 const body = computed(() => data.value?.bodyComposition ?? []);
 const tanita = computed(() => body.value.filter((row) => row.measurementType === "TANITA"));
-const latest = computed(() => latestOf(tanita.value));
+// Latest weight / goals follow the newest measurement from any
+// source; metrics it did not record carry the previous value.
+const latest = computed(() =>
+  latestWithCarriedForward(body.value, ["bodyFatPercent", "muscleMassKg", "visceralFatLevel"]),
+);
 const start = computed(() => firstOf(tanita.value));
 const goals = computed(() => data.value?.goals ?? {});
 
 const weightPoints = computed(() =>
-  tanita.value.map((row) => ({ date: row.date, value: row.weightKg })),
+  withinLastYear(
+    body.value
+      .filter((row) => Number.isFinite(row.weightKg))
+      .map((row) => ({ date: row.date, value: row.weightKg })),
+  ),
 );
 
 const nutrition7 = computed(() => recentRows(data.value?.dailyNutrition ?? [], 7));
@@ -39,11 +48,13 @@ const cards = computed(() => {
   }
   const l = latest.value;
   const s = start.value;
+  const carried = (key) => l.carriedKeys.includes(key);
+  const carriedNote = (key) => (carried(key) ? "（引き継ぎ）" : "");
   return [
     { label: `最新体重（${l.date}）`, value: formatKg(l.weightKg), sub: `開始時比 ${formatPercentChange(l.weightKg, s?.weightKg)}` },
-    { label: "体脂肪率", value: `${formatDecimal(l.bodyFatPercent)} %`, sub: `開始時 ${formatDecimal(s?.bodyFatPercent)} %`, public: true },
-    { label: "筋肉量", value: formatKg(l.muscleMassKg), sub: `開始時比 ${formatPercentChange(l.muscleMassKg, s?.muscleMassKg)}` },
-    { label: "内臓脂肪レベル", value: formatInteger(l.visceralFatLevel), sub: `開始時 ${formatInteger(s?.visceralFatLevel)}`, public: true },
+    { label: "体脂肪率", value: `${formatDecimal(l.bodyFatPercent)} %`, sub: `開始時 ${formatDecimal(s?.bodyFatPercent)} %${carriedNote("bodyFatPercent")}`, public: true, carried: carried("bodyFatPercent") },
+    { label: "筋肉量", value: formatKg(l.muscleMassKg), sub: `開始時比 ${formatPercentChange(l.muscleMassKg, s?.muscleMassKg)}${carriedNote("muscleMassKg")}`, carried: carried("muscleMassKg") },
+    { label: "内臓脂肪レベル", value: formatInteger(l.visceralFatLevel), sub: `開始時 ${formatInteger(s?.visceralFatLevel)}${carriedNote("visceralFatLevel")}`, public: true, carried: carried("visceralFatLevel") },
     { labelParts: ["中間目標 ", { mask: formatInteger(goals.value.interimGoalKg) }, " kgまで"], value: formatKg(remainingToGoal(l.weightKg, goals.value.interimGoalKg)), sub: `進捗 ${formatDecimal(goalProgressPercent(s?.weightKg, l.weightKg, goals.value.interimGoalKg), 0)} %`, public: true },
     { labelParts: ["最終目標 ", { mask: formatInteger(goals.value.finalGoalKg) }, " kgまで"], value: formatKg(remainingToGoal(l.weightKg, goals.value.finalGoalKg)), sub: `進捗 ${formatDecimal(goalProgressPercent(s?.weightKg, l.weightKg, goals.value.finalGoalKg), 0)} %` },
     { label: "直近7日 平均摂取", value: `${formatInteger(average(nutrition7.value.map((r) => r.intakeKcal)))} kcal`, sub: `目安 ${formatInteger(goals.value.intakeGuidelineKcal)} kcal`, public: true },
@@ -117,7 +128,7 @@ const predictionCards = computed(() => {
     <div class="card-grid">
       <section v-for="card in cards" :key="card.label ?? card.labelParts.join('')" class="card">
         <h2><template v-if="card.labelParts"><template v-for="(part, i) in card.labelParts" :key="i"><span v-if="typeof part === 'object'" class="privacy-mask">{{ part.mask }}</span><template v-else>{{ part }}</template></template></template><template v-else>{{ card.label }}</template></h2>
-        <p :class="card.public ? 'amount-value is-public' : 'amount-value'">{{ card.value }}</p>
+        <p :class="[card.public ? 'amount-value is-public' : 'amount-value', { 'is-carried': card.carried }]">{{ card.value }}</p>
         <p v-if="card.sub" class="meta">{{ card.sub }}</p>
       </section>
     </div>
@@ -191,3 +202,9 @@ const predictionCards = computed(() => {
     <ShareSessionCard v-if="store.hasSession && !store.shareMode" />
   </div>
 </template>
+
+<style scoped>
+.amount-value.is-carried {
+  opacity: 0.55;
+}
+</style>

@@ -6,10 +6,13 @@ import { useHealthStore } from "@/stores/health";
 import sampleApi from "@/mocks/sampleApi.json";
 import { normalizeHealth } from "@/domain/normalize";
 
-function buildWrapper() {
+function buildWrapper(mutate) {
   const pinia = createPinia();
   const store = useHealthStore(pinia);
   store.data = normalizeHealth(sampleApi);
+  if (mutate) {
+    mutate(store.data);
+  }
   store.source = "live";
   return mount(Overview, { global: { plugins: [pinia] } });
 }
@@ -76,5 +79,38 @@ describe("overview privacy masking rules", () => {
     expect(interim.find("h2 .privacy-mask").exists()).toBe(true);
     const final = cardByLabel(wrapper, "最終目標");
     expect(final.find("h2 .privacy-mask").exists()).toBe(true);
+  });
+});
+
+describe("overview latest measurement", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("follows a weight-only latest measurement and carries the rest", () => {
+    const wrapper = buildWrapper((data) => {
+      data.bodyComposition.push({
+        date: "2026-11-01",
+        measurementType: "HOME",
+        weightKg: 85,
+        bodyFatPercent: null,
+        muscleMassKg: null,
+        visceralFatLevel: null,
+      });
+    });
+    const latestCard = cardByLabel(wrapper, "最新体重");
+    expect(latestCard.find("h2").text()).toContain("2026-11-01");
+    expect(latestCard.find("p.amount-value").text()).toBe("85.0 kg");
+    // Goal cards follow the same latest weight (goals 90 / 80 in the fixture).
+    expect(cardByLabel(wrapper, "中間目標").find("p.amount-value").text()).toBe("-5.0 kg");
+    expect(cardByLabel(wrapper, "最終目標").find("p.amount-value").text()).toBe("5.0 kg");
+    // Metrics the latest row lacks carry the previous values, marked as carried.
+    for (const label of ["体脂肪率", "筋肉量", "内臓脂肪レベル"]) {
+      const card = cardByLabel(wrapper, label);
+      expect(card.find("p.amount-value").classes(), label).toContain("is-carried");
+      expect(card.text(), label).toContain("引き継ぎ");
+    }
   });
 });

@@ -8,6 +8,36 @@ export function firstOf(rows) {
   return rows?.length ? rows[0] : null;
 }
 
+// Latest measurement across every source (rows without a finite
+// weight do not count), with the named metrics carried forward from
+// the most recent earlier row that recorded them when the latest
+// row did not (e.g. a weight-only home scale reading). Carried
+// metric names are listed in `carriedKeys` so views can mark them.
+// Returns null when no measurement exists.
+export function latestWithCarriedForward(rows, keys) {
+  const measured = (rows ?? []).filter((r) => r && Number.isFinite(r.weightKg));
+  if (!measured.length) {
+    return null;
+  }
+  const latest = measured[measured.length - 1];
+  const merged = { ...latest };
+  const carriedKeys = [];
+  for (const key of keys ?? []) {
+    if (Number.isFinite(latest[key])) {
+      continue;
+    }
+    const source = measured
+      .slice(0, -1)
+      .reverse()
+      .find((r) => Number.isFinite(r[key]));
+    if (source) {
+      merged[key] = source[key];
+      carriedKeys.push(key);
+    }
+  }
+  return { ...merged, carriedKeys };
+}
+
 // Only finite numbers take part: NaN / Infinity manufactured by
 // upstream arithmetic, and non-numbers arriving in a deformed
 // payload, are read as missing rather than leaking into an average
