@@ -209,6 +209,16 @@ function normalizeLateNightByDate(rows) {
     .sort(byDateAsc);
 }
 
+function parseSleepIntervals(value) {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(String(value ?? ""));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function normalizeSleepEstimates(rows) {
   return rows
     .filter((row) => row && row.date)
@@ -217,6 +227,7 @@ function normalizeSleepEstimates(rows) {
       sleepStartEst: row.sleep_start_est ?? null,
       sleepEndEst: row.sleep_end_est ?? null,
       durationMinutesEst: toNumber(row.duration_minutes_est),
+      intervals: parseSleepIntervals(row.intervals),
     }))
     .sort(byDateAsc);
 }

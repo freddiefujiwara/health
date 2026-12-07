@@ -99,6 +99,25 @@ describe("sleepBandsForDay", () => {
     expect(sleepBandsForDay(rows, "2026-11-13")).toEqual([]);
   });
 
+  it("draws one band per interval when intervals are present", () => {
+    const withIntervals = [{
+      date: "2026-01-02", sleepStartEst: "22:30", sleepEndEst: "05:30", durationMinutesEst: 360,
+      intervals: [
+        { start: "2026-01-01T22:30:00+09:00", end: "2026-01-02T01:30:00+09:00", minutes: 180 },
+        { start: "2026-01-02T02:30:00+09:00", end: "2026-01-02T05:30:00+09:00", minutes: 180 },
+        { start: "bad", end: "2026-01-02T06:30:00+09:00", minutes: 60 },
+      ],
+    }];
+    const bands = sleepBandsForDay(withIntervals, "2026-01-02");
+    expect(bands.map((b) => [b.from, b.to, b.label])).toEqual([
+      [0, 1.5, "3時間"],
+      [2.5, 5.5, "3時間"],
+    ]);
+    expect(sleepBandsForDay(withIntervals, "2026-01-01").map((b) => [b.from, b.to])).toEqual([[22.5, 24]]);
+    const invalidOnly = [{ date: "2026-01-02", sleepStartEst: "22:30", sleepEndEst: "05:30", durationMinutesEst: 420, intervals: [{ start: "bad", end: "bad" }] }];
+    expect(sleepBandsForDay(invalidOnly, "2026-01-02")).toHaveLength(1);
+  });
+
   it("skips rows without times and days with no overlap", () => {
     expect(sleepBandsForDay(rows, "2026-11-15").some((b) => b.note.includes("null"))).toBe(false);
     expect(sleepBandsForDay(rows, "2026-11-10")).toEqual([]);
