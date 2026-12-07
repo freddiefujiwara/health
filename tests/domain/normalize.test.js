@@ -329,7 +329,10 @@ describe("normalizeHealth lab results", () => {
   it("normalizes sleep estimates sorted by date", () => {
     const result = normalizeHealth({
       sleep_estimates: [
-        { date: "2026-11-12", sleep_start_est: "22:29", sleep_end_est: "04:14", duration_minutes_est: 345 },
+        { date: "2026-11-12", sleep_start_est: "22:29", sleep_end_est: "04:14", duration_minutes_est: 345, intervals: '[{"start":"2026-01-01T22:30:00+09:00","end":"2026-01-02T01:30:00+09:00","minutes":180}]' },
+        { date: "2026-11-13", sleep_start_est: "22:00", sleep_end_est: "02:00", duration_minutes_est: 240, intervals: [{ start: "2026-01-01T22:00:00+09:00", end: "2026-01-02T02:00:00+09:00", minutes: 240 }] },
+        { date: "2026-11-14", sleep_start_est: "22:00", sleep_end_est: "02:00", duration_minutes_est: 240, intervals: "not-json" },
+        { date: "2026-11-15", sleep_start_est: "22:00", sleep_end_est: "02:00", duration_minutes_est: 240, intervals: '{"a":1}' },
         { date: "2026-11-11", sleep_start_est: "22:50", sleep_end_est: "01:37", duration_minutes_est: "166" },
         { date: "2026-11-10", duration_minutes_est: 228 },
         { date: "2026-11-10", sleep_start_est: "23:00", sleep_end_est: "02:00", duration_minutes_est: 180 },
@@ -337,7 +340,11 @@ describe("normalizeHealth lab results", () => {
         null,
       ],
     });
-    expect(result.sleepEstimates.map((r) => r.date)).toEqual(["2026-11-10", "2026-11-10", "2026-11-11", "2026-11-12"]);
+    expect(result.sleepEstimates.map((r) => r.date)).toEqual(["2026-11-10", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"]);
+    expect(result.sleepEstimates[3].intervals).toHaveLength(1);
+    expect(result.sleepEstimates[4].intervals).toHaveLength(1);
+    expect(result.sleepEstimates[5].intervals).toEqual([]);
+    expect(result.sleepEstimates[6].intervals).toEqual([]);
     expect(result.sleepEstimates[0].sleepStartEst).toBeNull();
     expect(result.sleepEstimates[0].sleepEndEst).toBeNull();
     expect(result.sleepEstimates[2].durationMinutesEst).toBe(166);

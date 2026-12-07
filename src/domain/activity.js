@@ -106,6 +106,29 @@ export function sleepBandsForDay(sleepRows, day) {
     if (!row) {
       continue;
     }
+    // Multiple intervals: one band per interval, clipped to the day.
+    if (Array.isArray(row.intervals) && row.intervals.length) {
+      let valid = 0;
+      for (const iv of row.intervals) {
+        const startMs = Date.parse(iv?.start);
+        const endMs = Date.parse(iv?.end);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) continue;
+        valid += 1;
+        const dayStartMs = Date.parse(`${day}T00:00:00+09:00`);
+        const from = Math.max(0, (startMs - dayStartMs) / 3600000);
+        const to = Math.min(24, (endMs - dayStartMs) / 3600000);
+        if (from < to) {
+          const minutes = Math.round((endMs - startMs) / 60000);
+          const hhmm = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(11, 16);
+          result.push({
+            from, to,
+            label: formatDurationMinutes(minutes),
+            note: `${hhmm(startMs)}–${hhmm(endMs)}、${formatDurationMinutes(minutes)}`,
+          });
+        }
+      }
+      if (valid) continue;
+    }
     const startH = timeToHours(row.sleepStartEst);
     const endH = timeToHours(row.sleepEndEst);
     if (startH === null || endH === null) {
