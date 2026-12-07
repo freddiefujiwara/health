@@ -20,9 +20,10 @@
     <link rel="apple-touch-icon" href="/health/icon-180.png">
     <script>
       // GitHub Pages SPA fallback.
-      // Keep /health and pass the requested path to index.html via query string.
-      const pathSegmentsToKeep = 1;
+      // Keep /health (and /health/staging for the staging variant) and
+      // pass the requested path to index.html via query string.
       const { pathname, search, hash, protocol, hostname, port } = window.location;
+      const pathSegmentsToKeep = pathname.split("/")[2] === "staging" ? 2 : 1;
       const redirectPath = pathname
         .split("/")
         .slice(1 + pathSegmentsToKeep)
