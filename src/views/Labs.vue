@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, watchEffect } from "vue";
+import { computed, inject, ref } from "vue";
+import { routeLocationKey, routerKey } from "vue-router";
 import { useHealthData } from "@/composables/useHealthData";
 import LineChart from "@/components/LineChart.vue";
 import { featuredLabSeries, groupLabResults } from "@/domain/labs";
@@ -10,12 +11,21 @@ const labResults = computed(() => data.value?.labResults ?? []);
 const groups = computed(() => groupLabResults(labResults.value));
 
 const featured = computed(() => featuredLabSeries(labResults.value));
-const activeFeatured = ref("");
-watchEffect(() => {
-  if (!featured.value.some((entry) => entry.item === activeFeatured.value)) {
-    activeFeatured.value = featured.value[0]?.item ?? "";
-  }
+const route = inject(routeLocationKey, undefined);
+const router = inject(routerKey, undefined);
+const localFeaturedSlug = ref("");
+const activeFeatured = computed(() => {
+  const slug = route?.params.labSlug ?? localFeaturedSlug.value;
+  const entry = featured.value.find((e) => e.slug === slug) ?? featured.value[0];
+  return entry?.item ?? "";
 });
+function selectFeatured(entry) {
+  if (router) {
+    router.push({ path: `/labs/${entry.slug}`, hash: route.hash });
+  } else {
+    localFeaturedSlug.value = entry.slug;
+  }
+}
 const activeEntry = computed(
   () => featured.value.find((entry) => entry.item === activeFeatured.value) ?? null,
 );
@@ -36,7 +46,7 @@ function displayValue(row) {
           role="tab"
           :aria-selected="entry.item === activeFeatured"
           :class="entry.item === activeFeatured ? 'lab-tab is-active' : 'lab-tab'"
-          @click="activeFeatured = entry.item"
+          @click="selectFeatured(entry)"
         >
           {{ entry.item }}
         </button>

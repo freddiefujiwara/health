@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bloodPressureEntry, featuredLabSeries, groupLabResults, labItemSeries, labItemUnit } from "../../src/domain/labs";
+import { bloodPressureEntry, featuredLabSeries, featuredLabSlug, groupLabResults, labItemSeries, labItemUnit } from "../../src/domain/labs";
 
 const rows = [
   { date: "2026-08-20", panel: "血液検査", item: "γ-GTP", value: 178, valueNumber: 178, unit: "IU/L" },
@@ -56,6 +56,15 @@ describe("featured lab items", () => {
     expect(featured.map((f) => f.item)).toEqual(["γ-GTP", "AST"]);
     expect(featured[0].unit).toBe("IU/L");
     expect(featured[0].points).toHaveLength(4);
+  });
+
+  it("maps featured items to stable URL slugs", () => {
+    expect(featuredLabSlug("血圧")).toBe("blood-pressure");
+    expect(featuredLabSlug("γ-GTP")).toBe("gamma-gtp");
+    expect(featuredLabSlug("クレアチニン")).toBe("creatinine");
+    expect(featuredLabSlug("eGFR")).toBe("egfr");
+    expect(featuredLabSlug("missing")).toBe("");
+    expect(featuredLabSeries(rows).map((f) => f.slug)).toEqual(["gamma-gtp", "ast"]);
   });
 
   it("returns an empty list when nothing matches", () => {

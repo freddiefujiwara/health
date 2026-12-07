@@ -25,9 +25,10 @@ const router = createRouter({
     { path: "/overview", redirect: "/" },
     { path: "/body", component: BodyComposition },
     { path: "/nutrition", component: Nutrition },
+    { path: "/nutrition/weekly/:weeklyTab(balance|intake|expenditure)", component: Nutrition },
     { path: "/steps", component: Steps },
-    { path: "/labs", component: Labs },
-    { path: "/activity", component: Activity },
+    { path: "/labs/:labSlug?", component: Labs },
+    { path: "/activity/:hourView?", component: Activity },
   ],
 });
 

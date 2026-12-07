@@ -32,6 +32,25 @@ export function labItemUnit(rows, item) {
   return series.length ? (series[series.length - 1].unit ?? "") : "";
 }
 
+/** Stable URL slugs for the featured lab tabs (path segment under /labs). */
+export const FEATURED_LAB_SLUGS = {
+  "血圧": "blood-pressure",
+  "γ-GTP": "gamma-gtp",
+  ALT: "alt",
+  AST: "ast",
+  "クレアチニン": "creatinine",
+  eGFR: "egfr",
+  "尿酸": "uric-acid",
+  "C反応性蛋白": "crp",
+  "中性脂肪": "triglycerides",
+  "グルコース": "glucose",
+};
+
+/** URL slug for a featured item ("" when the item has no slug). */
+export function featuredLabSlug(item) {
+  return FEATURED_LAB_SLUGS[item] ?? "";
+}
+
 /** Items worth watching (frequently flagged or clinically relevant for this user). */
 export const FEATURED_LAB_ITEMS = [
   "γ-GTP",
@@ -56,6 +75,7 @@ export function bloodPressureEntry(rows) {
   }
   return {
     item: "血圧",
+    slug: featuredLabSlug("血圧"),
     unit: "mmHg",
     points,
     subPoints: labItemSeries(rows, "最低血圧"),
@@ -66,6 +86,7 @@ export function bloodPressureEntry(rows) {
 export function featuredLabSeries(rows) {
   const entries = FEATURED_LAB_ITEMS.map((item) => ({
     item,
+    slug: featuredLabSlug(item),
     unit: labItemUnit(rows, item),
     points: labItemSeries(rows, item),
   })).filter((entry) => entry.points.length >= 2);
