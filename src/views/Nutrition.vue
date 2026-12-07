@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, inject, ref } from "vue";
+import { routeLocationKey, routerKey } from "vue-router";
 import { useHealthData } from "@/composables/useHealthData";
 import BarChart from "@/components/BarChart.vue";
 import LineChart from "@/components/LineChart.vue";
@@ -23,7 +24,20 @@ const weeklyTabs = [
   { key: "intake", label: "平均摂取", field: "averageIntakeKcal" },
   { key: "expenditure", label: "平均消費", field: "averageExpenditureKcal" },
 ];
-const activeWeeklyTab = ref("balance");
+const route = inject(routeLocationKey, undefined);
+const router = inject(routerKey, undefined);
+const localWeeklyTab = ref("balance");
+const activeWeeklyTab = computed(() => {
+  const key = route?.params.weeklyTab ?? localWeeklyTab.value;
+  return weeklyTabs.some((t) => t.key === key) ? key : "balance";
+});
+function selectWeeklyTab(key) {
+  if (router) {
+    router.push({ path: `/nutrition/weekly/${key}`, hash: route.hash });
+  } else {
+    localWeeklyTab.value = key;
+  }
+}
 const activeWeekly = computed(() => weeklyTabs.find((t) => t.key === activeWeeklyTab.value));
 const weeklyPoints = computed(() =>
   (data.value?.periodSummaries ?? [])
@@ -70,7 +84,7 @@ const cards = computed(() => [
           role="tab"
           :aria-selected="tab.key === activeWeeklyTab"
           :class="tab.key === activeWeeklyTab ? 'lab-tab is-active' : 'lab-tab'"
-          @click="activeWeeklyTab = tab.key"
+          @click="selectWeeklyTab(tab.key)"
         >
           {{ tab.label }}
         </button>

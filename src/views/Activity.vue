@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, inject, ref } from "vue";
+import { routeLocationKey, routerKey } from "vue-router";
 import { useHealthData } from "@/composables/useHealthData";
 import BarChart from "@/components/BarChart.vue";
 import LineChart from "@/components/LineChart.vue";
@@ -66,7 +67,17 @@ const formatMinuteOfDay = (minute) =>
 
 const hours = computed(() => data.value?.chatActivityHours ?? []);
 const dailyHours = computed(() => data.value?.chatActivityDailyHours ?? []);
-const hourView = ref("total");
+const route = inject(routeLocationKey, undefined);
+const router = inject(routerKey, undefined);
+const localHourView = ref("total");
+const hourView = computed(() => route?.params.hourView ?? localHourView.value);
+function selectHourView(key) {
+  if (router) {
+    router.push({ path: `/activity/${key}`, hash: route.hash });
+  } else {
+    localHourView.value = key;
+  }
+}
 const hourDates = computed(() => [...new Set(dailyHours.value.map((r) => r.date))].sort().reverse());
 const hourKeys = computed(() => ["total", ...hourDates.value]);
 const activeHourKey = computed(() =>
@@ -77,12 +88,12 @@ const canGoOlder = computed(() => hourIndex.value < hourKeys.value.length - 1);
 const canGoNewer = computed(() => hourIndex.value > 0);
 function goOlder() {
   if (canGoOlder.value) {
-    hourView.value = hourKeys.value[hourIndex.value + 1];
+    selectHourView(hourKeys.value[hourIndex.value + 1]);
   }
 }
 function goNewer() {
   if (canGoNewer.value) {
-    hourView.value = hourKeys.value[hourIndex.value - 1];
+    selectHourView(hourKeys.value[hourIndex.value - 1]);
   }
 }
 const activeHourLabel = computed(() =>
@@ -190,7 +201,7 @@ const cards = computed(() => [
         <button
           type="button"
           :class="activeHourKey === 'total' ? 'hour-total-btn is-active' : 'hour-total-btn'"
-          @click="hourView = 'total'"
+          @click="selectHourView('total')"
         >
           合計
         </button>
