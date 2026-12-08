@@ -40,6 +40,7 @@ describe("useHealthData scope routing", () => {
     const store = useHealthStore();
     store.data = { chatActivity: [] };
     store.dataScope = "activity";
+    store.lastFetchedAt = Date.now();
     mount(Harness, { props: { scope: "activity" } });
     await Promise.resolve();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -62,6 +63,7 @@ describe("useHealthData scope routing", () => {
     const store = useHealthStore();
     store.data = { bodyComposition: [] };
     store.dataScope = "full";
+    store.lastFetchedAt = Date.now();
     mount(Harness, { props: { scope: "full" } });
     await Promise.resolve();
     store.dataScope = "";
@@ -78,5 +80,41 @@ describe("useHealthData scope routing", () => {
     mount(Harness, { props: { scope: "full" } });
     await Promise.resolve();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refetches stale full data on navigation", async () => {
+    const fetchMock = vi.fn(async () => okResponse(payload));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = useHealthStore();
+    store.data = { bodyComposition: [] };
+    store.dataScope = "full";
+    store.lastFetchedAt = Date.now() - 60_000;
+    mount(Harness, { props: { scope: "full" } });
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledWith(HEALTH_API_URL);
+  });
+
+  it("refetches stale activity data in the activity scope", async () => {
+    const fetchMock = vi.fn(async () => okResponse(activityPayload));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = useHealthStore();
+    store.data = { chatActivity: [] };
+    store.dataScope = "activity";
+    store.lastFetchedAt = Date.now() - 61_000;
+    mount(Harness, { props: { scope: "activity" } });
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledWith(`${HEALTH_API_URL}?scope=activity`);
+  });
+
+  it("refreshes stale full data without downgrading on the activity page", async () => {
+    const fetchMock = vi.fn(async () => okResponse(payload));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = useHealthStore();
+    store.data = { bodyComposition: [] };
+    store.dataScope = "full";
+    store.lastFetchedAt = Date.now() - 61_000;
+    mount(Harness, { props: { scope: "activity" } });
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledWith(HEALTH_API_URL);
   });
 });

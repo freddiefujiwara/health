@@ -12,7 +12,7 @@ export const HEALTH_API_URL =
 const PAYLOAD_CACHE_STORAGE_KEY = "health-payload-cache-v1";
 // A cached payload younger than this is used as-is; an older one is shown
 // immediately and refreshed in the background (stale-while-revalidate).
-const PAYLOAD_CACHE_FRESH_MS = 60 * 1000;
+export const PAYLOAD_CACHE_FRESH_MS = 60 * 1000;
 // Never resurrect a payload older than this, even from a long-lived tab.
 const PAYLOAD_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
@@ -127,6 +127,7 @@ export const useHealthStore = defineStore("health", {
     source: "",
     rawResponse: null,
     dataScope: "",
+    lastFetchedAt: 0,
     shareMode: false,
     shareExpiresAt: "",
     hasSession: false,
@@ -161,6 +162,7 @@ export const useHealthStore = defineStore("health", {
         this.shareExpiresAt = cached.payload?._share?.expires_at ?? "";
         this.data = normalizeHealth(cached.payload);
         this.dataScope = scope;
+        this.lastFetchedAt = cached.savedAt;
         this.source = "live";
         if (Date.now() - cached.savedAt < PAYLOAD_CACHE_FRESH_MS) {
           this.loading = false;
@@ -193,6 +195,7 @@ export const useHealthStore = defineStore("health", {
         this.shareExpiresAt = json?._share?.expires_at ?? "";
         this.data = normalizeHealth(json);
         this.dataScope = scope;
+        this.lastFetchedAt = Date.now();
         this.source = "live";
         writePayloadCache(cacheMode, json, scope);
       } catch (error) {
@@ -202,6 +205,7 @@ export const useHealthStore = defineStore("health", {
           this.error = message;
           this.data = null;
           this.dataScope = "";
+          this.lastFetchedAt = 0;
           this.source = "";
           this.rawResponse = null;
           return;
