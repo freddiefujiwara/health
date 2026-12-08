@@ -96,6 +96,7 @@ describe("app shell", () => {
     const { wrapper, router } = buildWrapper((store) => {
       store.data = normalizeHealth(sampleApi);
       store.source = "live";
+      store.lastFetchedAt = Date.now();
     });
     await router.push("/overview");
     await router.isReady();
@@ -110,6 +111,7 @@ describe("app shell", () => {
     const { wrapper, router } = buildWrapper((store) => {
       store.data = normalizeHealth(sampleApi);
       store.source = "live";
+      store.lastFetchedAt = Date.now();
     });
     await router.push("/overview");
     await router.isReady();
@@ -140,6 +142,7 @@ describe("app shell", () => {
       store.shareExpiresAt = "2999-10-31T05:30:00.000Z";
       store.data = normalizeHealth(sampleApi);
       store.source = "live";
+      store.lastFetchedAt = Date.now();
     });
     await router.push("/overview");
     await router.isReady();
@@ -158,6 +161,7 @@ describe("app shell", () => {
         store.shareExpiresAt = "2999-10-31T05:30:00.000Z";
         store.data = normalizeHealth(sampleApi);
         store.source = "live";
+        store.lastFetchedAt = Date.now();
       },
       (ui) => {
         ui.privateMode = true;
@@ -175,6 +179,7 @@ describe("app shell", () => {
     const { wrapper, router } = buildWrapper((store) => {
       store.data = normalizeHealth(sampleApi);
       store.source = "live";
+      store.lastFetchedAt = Date.now();
     });
     await router.push("/overview");
     await router.isReady();

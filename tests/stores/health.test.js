@@ -399,6 +399,7 @@ describe("health store payload cache", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(store.source).toBe("live");
     expect(store.data.bodyComposition[0].weightKg).toBe(99.7);
+    expect(store.lastFetchedAt).toBeGreaterThan(0);
   });
 
   it("shows a stale cached payload and refreshes it from the API", async () => {
