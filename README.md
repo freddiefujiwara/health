@@ -15,6 +15,23 @@ The back end is [health-gas](https://github.com/freddiefujiwara/health-gas), a G
 
 You can switch between light and dark themes. Privacy mode blurs numbers, just like in `asset`.
 
+## WebMCP tools for AI agents
+
+The dashboard registers read-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools, so an AI agent in the browser can read the data without clicking through the pages. They use the same sign-in or share link as the page and never return the sample data.
+
+- `get_health_overview`: latest weight, body fat, muscle mass and visceral fat, goals, 7-day averages for intake, calorie balance and steps, current medications, and the latest CPAP report.
+- `list_body_composition`: body composition measurements, newest first (`limit`, `tanita_only`).
+- `list_daily_records`: daily intake, expenditure, calorie balance and steps, newest first (`days`).
+- `list_lab_results`: lab results with unit, flag and reference range, newest first (`item`, `limit`).
+
+WebMCP is a Chrome origin trial. The tools work only with the Chrome flag on or with an origin-trial token. Other browsers ignore them. The code is in `src/webmcp.js` and `src/webmcpTools.js`.
+
+While the page's hide-numbers mode is on, every tool answers with an error instead of the data. A share-link view, which shows the numbers, does not count as hidden.
+
+The tools also answer with an error when signed out, when the owner session or share link has expired (checked before each call and again before answering, even if the token is unchanged), or when the sign-in changed during the call. Data is kept per sign-in: a load that started under one sign-in is dropped if that sign-in ended or changed, and sign-out, sign-in and expiry clear the loaded data and the cached payload.
+
+The expiry of the owner session and of a share link is saved together with it and restored after a reload. Fetched data is only put on the page if the sign-in has not expired at that moment. A saved expiry or cached payload is only reused when it was saved for exactly the same sign-in (matched by the full SHA-256 of the token); otherwise the expiry counts as unknown. When the expiry is not known (a sign-in saved by an older version, or the API gave none), the tools never answer from data already loaded: each call asks the API again and answers only with that new result. If the API refuses, the sign-in ends and the tool answers with an error.
+
 ## Where the data comes from
 
 - The live site uses `fetch` to read from the `health-gas` web app. It uses either an owner session from Google Sign-In or a token from a temporary access link.

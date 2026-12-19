@@ -1,11 +1,12 @@
 <script setup>
-import { computed, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { RouterLink, RouterView } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useUiStore } from "@/stores/ui";
 import { useHealthData } from "@/composables/useHealthData";
 import { useAppShellViewModel } from "@/features/app/useAppShellViewModel";
 import { formatShareExpiry } from "@/domain/share";
+import { registerHealthWebMcpTools } from "@/webmcpTools";
 
 const uiStore = useUiStore();
 const { privacyLabel } = storeToRefs(uiStore);
@@ -38,6 +39,16 @@ watch(
   },
   { immediate: true },
 );
+
+// WebMCP: expose read-only tools to AI agents in the browser (no-op
+// where the browser has no modelContext).
+let webMcpController = null;
+onMounted(() => {
+  webMcpController = registerHealthWebMcpTools(healthStore, uiStore);
+});
+onBeforeUnmount(() => {
+  webMcpController?.abort();
+});
 </script>
 
 <template>

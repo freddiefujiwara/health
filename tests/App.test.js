@@ -187,4 +187,25 @@ describe("app shell", () => {
     const buttons = wrapper.findAll("button");
     expect(buttons.some((b) => b.text() === "数値を隠す")).toBe(true);
   });
+  it("registers the WebMCP tools on mount and unregisters them on unmount", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => sampleApi })));
+    const registerTool = vi.fn();
+    document.modelContext = { registerTool };
+    try {
+      const { wrapper } = buildWrapper();
+      await flushPromises();
+      expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual([
+        "get_health_overview",
+        "list_body_composition",
+        "list_daily_records",
+        "list_lab_results",
+      ]);
+      const { signal } = registerTool.mock.calls[0][1];
+      expect(signal.aborted).toBe(false);
+      wrapper.unmount();
+      expect(signal.aborted).toBe(true);
+    } finally {
+      delete document.modelContext;
+    }
+  });
 });
