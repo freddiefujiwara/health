@@ -271,6 +271,27 @@ function normalizeCpapReports(rows) {
     .sort((a, b) => a.periodStart.localeCompare(b.periodStart));
 }
 
+function normalizeMedications(rows) {
+  return rows
+    .filter((row) => row && row.name)
+    .map((row) => ({
+      name: toText(row.name),
+      dosage: toText(row.dosage),
+      frequency: toText(row.frequency),
+      status: toText(row.status),
+      startDate: toText(row.start_date),
+      endDate: toText(row.end_date),
+      nextDoseAt: toText(row.next_dose_at),
+      prescriber: toText(row.prescriber),
+      notes: toText(row.notes),
+      efficacy: toText(row.efficacy),
+      sideEffects: toText(row.side_effects),
+      appearance: toText(row.appearance),
+      referenceUrl: toText(row.reference_url),
+      updatedAt: toText(row.updated_at),
+    }));
+}
+
 function normalizeWorkHours(rows) {
   return rows
     .filter((row) => row && row.date)
@@ -375,6 +396,7 @@ export function normalizeHealth(payload) {
     lateNightByDate: normalizeLateNightByDate(asRows(source.late_night_by_date)),
     sleepEstimates: normalizeSleepEstimates(asRows(source.sleep_estimates)),
     cpapReports: normalizeCpapReports(asRows(source.cpap_reports)),
+    medications: normalizeMedications(asRows(source.medications)),
     workHours: normalizeWorkHours(asRows(source.work_hours)),
     homeHours: normalizeHomeHours(asRows(source.home_hours)),
     homeSegments: normalizeDaySegments(asRows(source.home_segments)),

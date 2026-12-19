@@ -63,6 +63,11 @@ const cards = computed(() => {
   ];
 });
 
+const medications = computed(() => data.value?.medications ?? []);
+const activeMedications = computed(() => medications.value.filter((row) => row.status !== "終了"));
+const endedMedications = computed(() => medications.value.filter((row) => row.status === "終了"));
+const formatNextDose = (value) => (value ? value.replace("T", " ").slice(0, 16) : "—");
+
 const cpapReports = computed(() => data.value?.cpapReports ?? []);
 const latestCpap = computed(() => cpapReports.value[cpapReports.value.length - 1] ?? null);
 const cpapHistory = computed(() => [...cpapReports.value].reverse());
@@ -170,6 +175,60 @@ const predictionCards = computed(() => {
       <p v-else class="meta" style="margin-top: 8px">
         直近30日（完了日）の平均収支が続くと仮定し、7,700 kcal ≒ 1 kg で換算した単純推計です。水分や筋肉量の変化は含みません。
       </p>
+    </section>
+
+    <section v-if="medications.length" class="table-wrap">
+      <h2 class="section-title">服薬中</h2>
+      <table v-if="activeMedications.length" class="stack-table">
+        <thead>
+          <tr><th>薬名</th><th>用量・頻度</th><th>次回投与</th><th>処方元・備考</th></tr>
+        </thead>
+        <tbody>
+          <template v-for="row in activeMedications" :key="`${row.name}-${row.startDate}`">
+            <tr>
+              <td data-label="薬名">{{ row.name }}<span v-if="row.status && row.status !== '服薬中'" class="meta">（{{ row.status }}）</span></td>
+              <td data-label="用量・頻度">{{ [row.dosage, row.frequency].filter(Boolean).join(" / ") || "—" }}</td>
+              <td data-label="次回投与">{{ formatNextDose(row.nextDoseAt) }}</td>
+              <td data-label="処方元・備考">{{ [row.prescriber, row.notes].filter(Boolean).join(" / ") || "—" }}</td>
+            </tr>
+            <tr v-if="row.startDate || row.endDate || row.efficacy || row.sideEffects || row.appearance || row.referenceUrl">
+              <td colspan="4" class="meta">
+                <span v-if="row.startDate || row.endDate">期間：{{ row.startDate || "—" }} 〜 {{ row.endDate || "—" }}　</span>
+                <span v-if="row.efficacy">効能：{{ row.efficacy }}　</span>
+                <span v-if="row.sideEffects">副作用：{{ row.sideEffects }}　</span>
+                <span v-if="row.appearance">形状：{{ row.appearance }}　</span>
+                <a v-if="row.referenceUrl.startsWith('https://')" :href="row.referenceUrl" target="_blank" rel="noopener noreferrer">参考</a>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p v-else class="meta">服薬中の薬はありません。</p>
+      <details v-if="endedMedications.length" style="margin-top: 8px">
+        <summary class="meta">終了した薬（{{ endedMedications.length }}件）</summary>
+        <table class="stack-table" style="margin-top: 8px">
+          <thead>
+            <tr><th>薬名</th><th>用量・頻度</th><th>期間</th><th>処方元・備考</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in endedMedications" :key="`${row.name}-${row.startDate}`">
+              <td data-label="薬名">{{ row.name }}</td>
+              <td data-label="用量・頻度">{{ [row.dosage, row.frequency].filter(Boolean).join(" / ") || "—" }}</td>
+              <td data-label="期間">{{ row.startDate || "—" }} 〜 {{ row.endDate || "—" }}</td>
+              <td data-label="処方元・備考">
+                {{ [row.prescriber, row.notes].filter(Boolean).join(" / ") || "—" }}
+                <span v-if="row.efficacy || row.sideEffects || row.appearance || row.referenceUrl" class="meta">
+                  <br v-if="row.prescriber || row.notes" />
+                  <span v-if="row.efficacy">効能：{{ row.efficacy }}　</span>
+                  <span v-if="row.sideEffects">副作用：{{ row.sideEffects }}　</span>
+                  <span v-if="row.appearance">形状：{{ row.appearance }}　</span>
+                  <a v-if="row.referenceUrl.startsWith('https://')" :href="row.referenceUrl" target="_blank" rel="noopener noreferrer">参考</a>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
     </section>
 
     <section v-if="latestCpap" class="table-wrap">
