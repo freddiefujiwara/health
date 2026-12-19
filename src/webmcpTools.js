@@ -31,6 +31,13 @@ function round(value, digits = 1) {
  * own fetch. Sample (mock) data is never returned as if it were real.
  */
 async function loadData(store) {
+  // Sign-in with no known expiry (a login saved before the expiry was
+  // kept, or the API gave none): never answer from data already loaded
+  // or cached. Make a fresh request, which the API validates, and answer
+  // only with its result; a refusal ends the sign-in.
+  if (!store.isAuthExpiryKnown()) {
+    return store.fetchHealthFresh();
+  }
   // Data loaded for another sign-in (e.g. switched in another tab) is
   // never reused: fetch for the current one instead.
   if (!store.loading && (!store.isDataCurrent() || store.dataScope === "activity")) {

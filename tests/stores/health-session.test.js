@@ -39,6 +39,13 @@ function controlledFetch() {
   return { fetchMock, release, fail, pending };
 }
 
+/** Save an owner session's expiry the way the store does (tied to its token). */
+const saveSessionExpiry = (token, expiresAt) =>
+  localStorage.setItem(
+    "health-session-expires-at",
+    JSON.stringify({ owner: authFingerprint(`session:${token}`), expiresAt }),
+  );
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("health store: data stays with the sign-in it was loaded for", () => {
@@ -188,7 +195,11 @@ describe("health store: expiry", () => {
     vi.stubGlobal("fetch", vi.fn(async () => okResponse({ session_token: "s", expires_at: "2099-01-01T00:00:00.000Z" })));
     const store = useHealthStore();
     await store.exchangeSession("id");
-    expect(localStorage.getItem("health-session-expires-at")).toBe("2099-01-01T00:00:00.000Z");
+    expect(JSON.parse(localStorage.getItem("health-session-expires-at"))).toEqual({
+      owner: authFingerprint("session:s"),
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+    expect(store.isAuthExpiryKnown()).toBe(true);
     await store.revokeSession();
     expect(localStorage.getItem("health-session-expires-at")).toBeNull();
   });
@@ -208,7 +219,7 @@ describe("health store: expiry", () => {
     await store.fetchHealth();
     expect(store.data).not.toBeNull();
     // Token unchanged; only the clock passes the expiry.
-    localStorage.setItem("health-session-expires-at", "2026-01-01T00:00:00.000Z");
+    saveSessionExpiry("session-A", "2026-01-01T00:00:00.000Z");
     expect(store.expireIfNeeded()).toBe(true);
     expect(store.data).toBeNull();
     expect(store.error).toBe("AUTH 401: session expired or invalid");
@@ -241,7 +252,7 @@ describe("health store: expiry", () => {
 
   it("does not fetch at all when the sign-in has already expired", async () => {
     localStorage.setItem("health-session-token", "session-A");
-    localStorage.setItem("health-session-expires-at", "2026-01-01T00:00:00.000Z");
+    saveSessionExpiry("session-A", "2026-01-01T00:00:00.000Z");
     const fetchMock = vi.fn(async () => okResponse(payloadA));
     vi.stubGlobal("fetch", fetchMock);
     const store = useHealthStore();

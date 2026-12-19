@@ -44,6 +44,7 @@ function liveStore(overrides = {}) {
     currentOwner: "owner-a",
     lastFetchedAt: Date.UTC(2026, 11, 19),
     fetchHealth: vi.fn(async () => {}),
+    isAuthExpiryKnown: () => true,
     isDataCurrent() {
       return Boolean(store.data) && store.dataOwner === store.currentOwner;
     },
@@ -173,6 +174,18 @@ describe("health WebMCP tools", () => {
     expect(store.fetchHealth).toHaveBeenCalledTimes(1);
     // The refetch did not produce data for the current sign-in.
     expect(result).toEqual({ error: "No health data. Sign in (or open a valid share link) first." });
+  });
+
+  it("answers only from a fresh request when the sign-in's expiry is unknown", async () => {
+    const fresh = normalizeHealth({ body_composition: [{ date: "2026-12-01", measurement_type: "TANITA", weight_kg: 50 }] });
+    const store = liveStore({ isAuthExpiryKnown: () => false, fetchHealthFresh: vi.fn(async () => ({ data: fresh })) });
+    const result = await toolByName(store, "list_body_composition").execute({});
+    expect(store.fetchHealthFresh).toHaveBeenCalledTimes(1);
+    expect(store.fetchHealth).not.toHaveBeenCalled();
+    expect(result.measurements.map((row) => row.weightKg)).toEqual([50]);
+    // Even while the screen is loading, the fresh request is made.
+    const busy = liveStore({ loading: true, isAuthExpiryKnown: () => false, fetchHealthFresh: vi.fn(async () => ({ error: "AUTH 401: session expired or invalid" })) });
+    expect(await toolByName(busy, "get_health_overview").execute({})).toEqual({ error: "AUTH 401: session expired or invalid" });
   });
 
   it("returns an error instead of sample data or while loading", async () => {

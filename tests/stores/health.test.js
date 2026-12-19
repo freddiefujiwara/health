@@ -229,7 +229,7 @@ describe("health store", () => {
     vi.stubGlobal("location", { hash: "#share=share-token-1" });
     const sharePayload = {
       ...payload,
-      _share: { expires_at: "2026-10-31T05:00:00.000Z" },
+      _share: { expires_at: "2099-10-31T05:00:00.000Z" },
     };
     const fetchMock = vi.fn(async () => okResponse(sharePayload));
     vi.stubGlobal("fetch", fetchMock);
@@ -238,7 +238,7 @@ describe("health store", () => {
     expect(fetchMock).toHaveBeenCalledWith(`${HEALTH_API_URL}?share_token=share-token-1`);
     expect(sessionStorage.getItem("health-share-token")).toBe("share-token-1");
     expect(store.shareMode).toBe(true);
-    expect(store.shareExpiresAt).toBe("2026-10-31T05:00:00.000Z");
+    expect(store.shareExpiresAt).toBe("2099-10-31T05:00:00.000Z");
     expect(store.source).toBe("live");
   });
 
