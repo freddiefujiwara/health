@@ -30,7 +30,7 @@ While the page's hide-numbers mode is on, every tool answers with an error inste
 
 The tools also answer with an error when signed out, when the owner session or share link has expired (checked before each call and again before answering, even if the token is unchanged), or when the sign-in changed during the call. Data is kept per sign-in: a load that started under one sign-in is dropped if that sign-in ended or changed, and sign-out, sign-in and expiry clear the loaded data and the cached payload.
 
-The expiry of the owner session and of a share link is saved together with it and restored after a reload. Fetched data is only put on the page if the sign-in has not expired at that moment. When the expiry is not known (a sign-in saved by an older version, or the API gave none), the tools never answer from data already loaded: each call asks the API again and answers only with that new result. If the API refuses, the sign-in ends and the tool answers with an error.
+The expiry of the owner session and of a share link is saved together with it and restored after a reload. Fetched data is only put on the page if the sign-in has not expired at that moment. A saved expiry or cached payload is only reused when it was saved for exactly the same sign-in (matched by the full SHA-256 of the token); otherwise the expiry counts as unknown. When the expiry is not known (a sign-in saved by an older version, or the API gave none), the tools never answer from data already loaded: each call asks the API again and answers only with that new result. If the API refuses, the sign-in ends and the tool answers with an error.
 
 ## Where the data comes from
 

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { normalizeHealth } from "@/domain/normalize";
 import { parseShareToken } from "@/domain/share";
+import { sha256Hex } from "@/domain/sha256";
 import { isStagingBuild } from "@/staging-banner.js";
 
 // The API endpoint can be overridden at build time (staging builds set
@@ -16,20 +17,26 @@ export const PAYLOAD_CACHE_FRESH_MS = 60 * 1000;
 // Never resurrect a payload older than this, even from a long-lived tab.
 const PAYLOAD_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-// Short fingerprint of the sign-in a payload belongs to, so cached or
-// loaded data is only ever reused for that same sign-in (the token
-// itself is not copied anywhere). Not a security hash: it only tells
-// sign-ins apart.
+// Fingerprint of the sign-in a saved expiry, a cached payload or loaded
+// data belongs to: the full SHA-256 of the sign-in key, so the token
+// itself is not copied anywhere and two different tokens never share a
+// fingerprint. Anything saved under another fingerprint (another token,
+// or the short fingerprint older versions saved) does not match, so its
+// expiry counts as unknown and its data is not reused.
+let lastFingerprint = { key: "", value: "" };
 export function authFingerprint(authKey) {
   if (!authKey) {
     return "";
   }
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < authKey.length; i += 1) {
-    hash ^= authKey.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
+  if (lastFingerprint.key !== authKey) {
+    lastFingerprint = { key: authKey, value: sha256Hex(authKey) };
   }
-  return hash.toString(16).padStart(8, "0");
+  return lastFingerprint.value;
+}
+
+/** Exact match of a saved fingerprint to the sign-in `authKey`. */
+function isSameAuth(savedOwner, authKey) {
+  return typeof savedOwner === "string" && Boolean(authKey) && savedOwner === authFingerprint(authKey);
 }
 
 /** True when an ISO expiry time is set and has passed. */
@@ -110,7 +117,7 @@ function getSessionToken() {
 }
 
 // The owner session's expiry (from exchange_session) is saved next to
-// the token, tied to it by the token's fingerprint, and restored with
+// the token, tied to it by the token's full SHA-256 fingerprint, and restored with
 // it, so an expired session is noticed without asking the API. A
 // session saved without one (signed in before the expiry was kept, or
 // the API gave none) has an unknown expiry: WebMCP tools then never
@@ -133,13 +140,15 @@ function setSessionToken(token, expiresAt = "") {
 
 /**
  * Saved expiry for the sign-in `authKey`, or "" when none was saved for
- * it (a value saved for another token, or in an older format, counts as
- * none).
+ * it. Only a value whose full fingerprint matches this exact token
+ * counts; one saved for another token, under the older short
+ * fingerprint, or in an older format is unknown (and WebMCP tools then
+ * make a fresh request the API validates).
  */
 function readSavedExpiry(storage, storageKeyName, authKey) {
   try {
     const parsed = JSON.parse(storage?.getItem(storageKeyName) ?? "");
-    if (parsed && parsed.owner === authFingerprint(authKey) && typeof parsed.expiresAt === "string") {
+    if (parsed && isSameAuth(parsed.owner, authKey) && typeof parsed.expiresAt === "string") {
       return parsed.expiresAt;
     }
   } catch {
@@ -259,6 +268,9 @@ export const useHealthStore = defineStore("health", {
       this.dataScope = "";
       this.dataOwner = "";
       this.shareExpiresAt = "";
+      // A share link issued under the ended sign-in is not shown under
+      // the next one.
+      this.issuedShare = null;
       this.lastFetchedAt = 0;
       this.source = "";
       this.loading = false;
@@ -615,9 +627,15 @@ export const useHealthStore = defineStore("health", {
     },
 
     async revokeShare() {
-      const json = await fetchActionJson("revoke_share", { session_token: getSessionToken() });
+      const request = this.beginRequest();
+      const json = await fetchActionJson("revoke_share", { session_token: request.sessionToken });
       const authError = authErrorOf(json);
       if (authError) {
+        // A refusal ends the sign-in it was made with, like any other
+        // authenticated request (unless that sign-in already ended).
+        if (this.isRequestCurrent(request)) {
+          this.endRefusedSession(request, authError);
+        }
         throw new Error(authError);
       }
       this.issuedShare = null;
