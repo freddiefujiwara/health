@@ -26,6 +26,8 @@ The dashboard registers read-only [WebMCP](https://developer.chrome.com/docs/ai/
 
 WebMCP is a Chrome origin trial. The tools work only with the Chrome flag on or with an origin-trial token. Other browsers ignore them. The code is in `src/webmcp.js` and `src/webmcpTools.js`.
 
+While the page's hide-numbers mode is on, every tool answers with an error instead of the data. A share-link view, which shows the numbers, does not count as hidden.
+
 ## Where the data comes from
 
 - The live site uses `fetch` to read from the `health-gas` web app. It uses either an owner session from Google Sign-In or a token from a temporary access link.
