@@ -6,9 +6,7 @@ import { useUiStore } from "@/stores/ui";
 import { useHealthData } from "@/composables/useHealthData";
 import { useAppShellViewModel } from "@/features/app/useAppShellViewModel";
 import { formatShareExpiry } from "@/domain/share";
-import { registerWebMcpTools, withPrivacyGuard, withSessionGuard } from "@/webmcp";
-import { SESSION_TOKEN_STORAGE_KEY, SHARE_TOKEN_STORAGE_KEY } from "@/stores/health";
-import { createHealthWebMcpTools } from "@/webmcpTools";
+import { registerHealthWebMcpTools } from "@/webmcpTools";
 
 const uiStore = useUiStore();
 const { privacyLabel } = storeToRefs(uiStore);
@@ -46,18 +44,7 @@ watch(
 // where the browser has no modelContext).
 let webMcpController = null;
 onMounted(() => {
-  webMcpController = registerWebMcpTools(
-    withSessionGuard(
-      withPrivacyGuard(
-        createHealthWebMcpTools(healthStore),
-        () => uiStore.privateMode && !uiStore.privacySuspended,
-      ),
-      () =>
-        globalThis.localStorage?.getItem(SESSION_TOKEN_STORAGE_KEY) ||
-        globalThis.sessionStorage?.getItem(SHARE_TOKEN_STORAGE_KEY) ||
-        "",
-    ),
-  );
+  webMcpController = registerHealthWebMcpTools(healthStore, uiStore);
 });
 onBeforeUnmount(() => {
   webMcpController?.abort();

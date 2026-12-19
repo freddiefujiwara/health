@@ -28,6 +28,8 @@ WebMCP is a Chrome origin trial. The tools work only with the Chrome flag on or 
 
 While the page's hide-numbers mode is on, every tool answers with an error instead of the data. A share-link view, which shows the numbers, does not count as hidden.
 
+The tools also answer with an error when signed out, when the owner session or share link has expired (checked before each call and again before answering, even if the token is unchanged), or when the sign-in changed during the call. Data is kept per sign-in: a load that started under one sign-in is dropped if that sign-in ended or changed, and sign-out, sign-in and expiry clear the loaded data and the cached payload.
+
 ## Where the data comes from
 
 - The live site uses `fetch` to read from the `health-gas` web app. It uses either an owner session from Google Sign-In or a token from a temporary access link.

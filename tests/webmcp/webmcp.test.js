@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HIDDEN_ERROR, getModelContext, registerWebMcpTools, withPrivacyGuard, SESSION_CHANGED_ERROR, withSessionGuard } from "@/webmcp";
+import { HIDDEN_ERROR, getModelContext, registerWebMcpTools, withPrivacyGuard, SESSION_CHANGED_ERROR, SESSION_EXPIRED_ERROR, withSessionGuard } from "@/webmcp";
 
 function fakeModelContext() {
   const calls = [];
@@ -150,5 +150,37 @@ describe("withSessionGuard", () => {
     pending = guarded.execute({ x: 1 });
     release();
     expect(await pending).toEqual({ value: 1 });
+  });
+});
+
+describe("withSessionGuard expiry", () => {
+  it("refuses when the sign-in has expired, even with the same token", async () => {
+    let expired = true;
+    const execute = vi.fn(async () => ({ value: 1 }));
+    const [guarded] = withSessionGuard([{ name: "t", execute }], () => "same-token", {
+      isExpired: () => expired,
+    });
+    expect(await guarded.execute({})).toEqual({ error: SESSION_EXPIRED_ERROR });
+    expect(execute).not.toHaveBeenCalled();
+    expired = false;
+    expect(await guarded.execute({})).toEqual({ value: 1 });
+  });
+
+  it("drops the answer when the sign-in expires during the call", async () => {
+    let expired = false;
+    let release;
+    const execute = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ value: 1 });
+        }),
+    );
+    const [guarded] = withSessionGuard([{ name: "t", execute }], () => "same-token", {
+      isExpired: () => expired,
+    });
+    const pending = guarded.execute({});
+    expired = true;
+    release();
+    expect(await pending).toEqual({ error: SESSION_EXPIRED_ERROR });
   });
 });

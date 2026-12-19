@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { HEALTH_API_URL, useHealthStore } from "../../src/stores/health";
+import { HEALTH_API_URL, authFingerprint, isPast, useHealthStore } from "../../src/stores/health";
 
 const payload = {
   body_composition: [{ date: "2026-07-25", measurement_type: "TANITA", weight_kg: 99.7 }],
@@ -522,23 +522,51 @@ describe("health store payload cache edge cases", () => {
 });
 
 describe("health store payload cache in share mode", () => {
-  it("restores the share expiry from a fresh cached payload without fetching", async () => {
-    vi.stubGlobal("location", { hash: `#share=${"a".repeat(64)}` });
+  const shareToken = "a".repeat(64);
+  const seedShareCache = (expiresAt, owner = authFingerprint(`share:${shareToken}`)) =>
     sessionStorage.setItem(
       "health-payload-cache-v1",
       JSON.stringify({
         mode: "share",
+        owner,
         savedAt: Date.now(),
-        payload: { ...payload, _share: { expires_at: "2026-12-02T07:56:00.000Z" } },
+        payload: { ...payload, _share: { expires_at: expiresAt } },
       }),
     );
+
+  beforeEach(() => {
+    vi.stubGlobal("location", { hash: `#share=${shareToken}` });
+  });
+
+  it("restores the share expiry from a fresh cached payload without fetching", async () => {
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    seedShareCache(expiresAt);
     const fetchMock = vi.fn(async () => okResponse({}));
     vi.stubGlobal("fetch", fetchMock);
     const store = useHealthStore();
     await store.fetchHealth();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(store.shareMode).toBe(true);
-    expect(store.shareExpiresAt).toBe("2026-12-02T07:56:00.000Z");
+    expect(store.shareExpiresAt).toBe(expiresAt);
+  });
+
+  it("does not reuse a cached payload whose share link has expired", async () => {
+    seedShareCache("2026-12-02T07:56:00.000Z");
+    const fetchMock = vi.fn(async () => okResponse({ status: 401, error: "share session expired or invalid" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = useHealthStore();
+    await store.fetchHealth();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(store.data).toBeNull();
+  });
+
+  it("does not reuse a payload cached for another share link", async () => {
+    seedShareCache(new Date(Date.now() + 60 * 60 * 1000).toISOString(), authFingerprint("share:other"));
+    const fetchMock = vi.fn(async () => okResponse(payload));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = useHealthStore();
+    await store.fetchHealth();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

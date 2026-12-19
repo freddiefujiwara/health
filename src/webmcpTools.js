@@ -2,6 +2,7 @@
 // pages already show, built from the health store (same sign-in / share
 // token and the same fetch as the screen). Nothing here writes data.
 import { average, latestWithCarriedForward, recentRows } from "@/domain/stats";
+import { registerWebMcpTools, withPrivacyGuard, withSessionGuard } from "@/webmcp";
 
 const READ_ONLY = { readOnlyHint: true };
 const NOT_LOADED_ERROR = "No health data. Sign in (or open a valid share link) first.";
@@ -30,13 +31,15 @@ function round(value, digits = 1) {
  * own fetch. Sample (mock) data is never returned as if it were real.
  */
 async function loadData(store) {
-  if (!store.loading && (!store.data || store.dataScope === "activity")) {
+  // Data loaded for another sign-in (e.g. switched in another tab) is
+  // never reused: fetch for the current one instead.
+  if (!store.loading && (!store.isDataCurrent() || store.dataScope === "activity")) {
     await store.fetchHealth();
   }
   if (store.loading) {
     return { error: LOADING_ERROR };
   }
-  if (!store.data || store.source !== "live") {
+  if (!store.isDataCurrent() || store.source !== "live") {
     return { error: NOT_LOADED_ERROR };
   }
   return { data: store.data };
@@ -213,4 +216,25 @@ export function createHealthWebMcpTools(store) {
       },
     },
   ];
+}
+
+/**
+ * The tools as the page registers them: silent in hide-numbers mode,
+ * and refusing once the sign-in has ended, changed or expired (checked
+ * before each call and again before answering).
+ */
+export function createGuardedHealthWebMcpTools(healthStore, uiStore) {
+  return withSessionGuard(
+    withPrivacyGuard(
+      createHealthWebMcpTools(healthStore),
+      () => uiStore.privateMode && !uiStore.privacySuspended,
+    ),
+    () => healthStore.webMcpSessionKey(),
+    { isExpired: () => healthStore.expireIfNeeded() },
+  );
+}
+
+/** Register the guarded tools; returns the AbortController (or null). */
+export function registerHealthWebMcpTools(healthStore, uiStore, options) {
+  return registerWebMcpTools(createGuardedHealthWebMcpTools(healthStore, uiStore), options);
 }

@@ -35,15 +35,21 @@ const payload = {
 };
 
 function liveStore(overrides = {}) {
-  return {
+  const store = {
     data: normalizeHealth(payload),
     loading: false,
     source: "live",
     dataScope: "full",
+    dataOwner: "owner-a",
+    currentOwner: "owner-a",
     lastFetchedAt: Date.UTC(2026, 11, 19),
     fetchHealth: vi.fn(async () => {}),
+    isDataCurrent() {
+      return Boolean(store.data) && store.dataOwner === store.currentOwner;
+    },
     ...overrides,
   };
+  return store;
 }
 
 const toolByName = (store, name) => createHealthWebMcpTools(store).find((tool) => tool.name === name);
@@ -159,6 +165,14 @@ describe("health WebMCP tools", () => {
     const activityStore = liveStore({ dataScope: "activity" });
     await toolByName(activityStore, "get_health_overview").execute({});
     expect(activityStore.fetchHealth).toHaveBeenCalledTimes(1);
+  });
+
+  it("refetches instead of answering with data loaded for another sign-in", async () => {
+    const store = liveStore({ currentOwner: "owner-b" });
+    const result = await toolByName(store, "list_lab_results").execute({});
+    expect(store.fetchHealth).toHaveBeenCalledTimes(1);
+    // The refetch did not produce data for the current sign-in.
+    expect(result).toEqual({ error: "No health data. Sign in (or open a valid share link) first." });
   });
 
   it("returns an error instead of sample data or while loading", async () => {
