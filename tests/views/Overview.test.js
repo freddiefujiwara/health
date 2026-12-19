@@ -114,3 +114,37 @@ describe("overview latest measurement", () => {
     }
   });
 });
+
+describe("overview medications section", () => {
+  it("shows active medications and folds ended ones", () => {
+    const wrapper = buildWrapper((data) => {
+      data.medications = [
+        { name: "ダミー薬A", dosage: "10mg", frequency: "1日1回朝", status: "服薬中", startDate: "2026-01-01", endDate: "2026-03-31", nextDoseAt: "2026-01-02T08:00:00+09:00", prescriber: "ダミー医院", notes: "食後", efficacy: "ダミー効能", sideEffects: "ダミー副作用", appearance: "白い錠剤", referenceUrl: "https://example.com/dummy" },
+        { name: "ダミー薬B", dosage: "", frequency: "", status: "休薬中", startDate: "", endDate: "", nextDoseAt: "", prescriber: "", notes: "" },
+        { name: "ダミー薬C", dosage: "5mg", frequency: "週1回", status: "終了", startDate: "2025-01-01", endDate: "2025-06-30", nextDoseAt: "", prescriber: "", notes: "", efficacy: "終了薬の効能", sideEffects: "", appearance: "", referenceUrl: "" },
+      ];
+    });
+    expect(wrapper.text()).toContain("服薬中");
+    expect(wrapper.text()).toContain("ダミー薬A");
+    expect(wrapper.text()).toContain("10mg / 1日1回朝");
+    expect(wrapper.text()).toContain("2026-01-02 08:00");
+    expect(wrapper.text()).toContain("（休薬中）");
+    expect(wrapper.text()).toContain("期間：2026-01-01 〜 2026-03-31");
+    expect(wrapper.text()).toContain("効能：ダミー効能");
+    expect(wrapper.text()).toContain("副作用：ダミー副作用");
+    expect(wrapper.text()).toContain("形状：白い錠剤");
+    expect(wrapper.find('a[href="https://example.com/dummy"]').exists()).toBe(true);
+    expect(wrapper.find("details summary").text()).toContain("終了した薬（1件）");
+    expect(wrapper.text()).toContain("ダミー薬C");
+    expect(wrapper.text()).toContain("効能：終了薬の効能");
+  });
+
+  it("shows no active message when all medications ended", () => {
+    const wrapper = buildWrapper((data) => {
+      data.medications = [
+        { name: "ダミー薬C", dosage: "5mg", frequency: "週1回", status: "終了", startDate: "", endDate: "", nextDoseAt: "", prescriber: "", notes: "" },
+      ];
+    });
+    expect(wrapper.text()).toContain("服薬中の薬はありません。");
+  });
+});

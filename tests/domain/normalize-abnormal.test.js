@@ -22,6 +22,7 @@ const SHEET_KEYS = [
   "chat_activity_daily_hours",
   "sleep_estimates",
   "cpap_reports",
+  "medications",
   "goals_settings",
 ];
 

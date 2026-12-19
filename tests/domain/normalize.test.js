@@ -369,4 +369,23 @@ describe("normalizeHealth lab results", () => {
     expect(result.cpapReports[2].device).toBe("RXiBreeze III APAP Pro");
     expect(result.cpapReports[2].leakMedianLMin).toBeNull();
   });
+
+  it("normalizes medications and drops nameless rows", () => {
+    const result = normalizeHealth({
+      medications: [
+        { name: "ダミー薬A", dosage: "10mg", frequency: "1日1回朝", status: "服薬中", start_date: "2026-01-01", next_dose_at: "2026-01-02T08:00:00+09:00", prescriber: "ダミー医院", notes: "食後", efficacy: "ダミー効能", side_effects: "ダミー副作用", appearance: "白い錠剤", reference_url: "https://example.com/dummy" },
+        { name: "ダミー薬B", dosage: "5mg", frequency: "週1回", status: "終了", start_date: "2025-01-01", end_date: "2025-06-30" },
+        { dosage: "1mg" },
+        null,
+      ],
+    });
+    expect(result.medications).toHaveLength(2);
+    expect(result.medications[0]).toMatchObject({ name: "ダミー薬A", dosage: "10mg", status: "服薬中", nextDoseAt: "2026-01-02T08:00:00+09:00" });
+    expect(result.medications[1].endDate).toBe("2025-06-30");
+    expect(result.medications[0].efficacy).toBe("ダミー効能");
+    expect(result.medications[0].sideEffects).toBe("ダミー副作用");
+    expect(result.medications[0].appearance).toBe("白い錠剤");
+    expect(result.medications[0].referenceUrl).toBe("https://example.com/dummy");
+    expect(result.medications[1].notes).toBe("");
+  });
 });
