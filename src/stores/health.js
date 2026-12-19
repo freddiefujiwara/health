@@ -109,6 +109,8 @@ const SESSION_EXPIRED_ERROR = "AUTH 401: session expired or invalid";
 const SHARE_EXPIRED_ERROR = "AUTH 401: share session expired or invalid";
 export const SIGN_IN_CHANGED_ERROR = "The sign-in ended or changed while loading.";
 export const NOT_SIGNED_IN_ERROR = "Not signed in.";
+export const OWNER_ONLY_ERROR =
+  "Only the owner, signed in with Google on this device, can manage share links (not a share-link viewer).";
 
 // Sign-in uses a 30-day owner session issued by the API in exchange for
 // the (1-hour) Google ID token; the raw ID token is never stored.
@@ -606,7 +608,31 @@ export const useHealthStore = defineStore("health", {
       }
     },
 
-    async issueShare() {
+    /**
+     * Before an owner-only share request made for a WebMCP tool: the
+     * owner session (never a share link) must still be the one saved on
+     * this device, the same sign-in the tool started under
+     * (`expectSessionKey`, from webMcpSessionKey) and not expired.
+     * Throws otherwise, so nothing is sent. Nothing is awaited between
+     * this check and the request.
+     */
+    checkOwnerRequest(expectSessionKey) {
+      if (this.expireIfNeeded()) {
+        throw new Error(this.error);
+      }
+      if (!readAuth().sessionToken) {
+        throw new Error(OWNER_ONLY_ERROR);
+      }
+      if (this.webMcpSessionKey() !== expectSessionKey) {
+        throw new Error(SIGN_IN_CHANGED_ERROR);
+      }
+    },
+
+    // `expectSessionKey` (WebMCP tools): see checkOwnerRequest.
+    async issueShare({ expectSessionKey } = {}) {
+      if (expectSessionKey !== undefined) {
+        this.checkOwnerRequest(expectSessionKey);
+      }
       const request = this.beginRequest();
       const json = await fetchActionJson("issue_share", { session_token: request.sessionToken });
       // The new link is only kept for the sign-in that asked for it,
@@ -626,7 +652,11 @@ export const useHealthStore = defineStore("health", {
       return this.issuedShare;
     },
 
-    async revokeShare() {
+    // `expectSessionKey` (WebMCP tools): see checkOwnerRequest.
+    async revokeShare({ expectSessionKey } = {}) {
+      if (expectSessionKey !== undefined) {
+        this.checkOwnerRequest(expectSessionKey);
+      }
       const request = this.beginRequest();
       const json = await fetchActionJson("revoke_share", { session_token: request.sessionToken });
       const authError = authErrorOf(json);
@@ -637,6 +667,14 @@ export const useHealthStore = defineStore("health", {
           this.endRefusedSession(request, authError);
         }
         throw new Error(authError);
+      }
+      // The card of a sign-in that ended or expired meanwhile is not
+      // touched (ending it already cleared its link).
+      if (!this.isRequestCurrent(request)) {
+        throw new Error(SIGN_IN_CHANGED_ERROR);
+      }
+      if (this.expireIfNeeded()) {
+        throw new Error(SESSION_EXPIRED_ERROR);
       }
       this.issuedShare = null;
     },

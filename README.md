@@ -17,14 +17,23 @@ You can switch between light and dark themes. Privacy mode blurs numbers, just l
 
 ## WebMCP tools for AI agents
 
-The dashboard registers read-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools, so an AI agent in the browser can read the data without clicking through the pages. They use the same sign-in or share link as the page and never return the sample data.
+The dashboard registers [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools, so an AI agent in the browser can read the data without clicking through the pages. They use the same sign-in or share link as the page and never return the sample data.
+
+Read tools never change anything:
 
 - `get_health_overview`: latest weight, body fat, muscle mass and visceral fat, goals, 7-day averages for intake, calorie balance and steps, current medications, and the latest CPAP report.
 - `list_body_composition`: body composition measurements, newest first (`limit`, `tanita_only`).
 - `list_daily_records`: daily intake, expenditure, calorie balance and steps, newest first (`days`).
 - `list_lab_results`: lab results with unit, flag and reference range, newest first (`item`, `limit`).
 
-WebMCP is a Chrome origin trial. The tools work only with the Chrome flag on or with an origin-trial token. Other browsers ignore them. The code is in `src/webmcp.js` and `src/webmcpTools.js`.
+Write tools do what the doctor-link card (医師向け一時閲覧リンク) on the overview page does. Like the card, they work only for the owner signed in with Google on this device, never for a share-link view:
+
+- `issue_share_link`: issues a new one-month view link. The previous link stops working at once. The tool does not return the link; it appears on the overview page's card, where the owner copies it.
+- `revoke_share_link`: turns the view link off at once.
+
+Both cannot be undone, so they are marked `destructiveHint`. Right before the request, the store checks that the owner session is still the one saved on this device, the same sign-in the call started under, and not expired; after the answer it checks again before putting anything on the card. If the sign-in ended, changed or expired, the tool answers with an error and the card is not changed. When the session's expiry is not known, the API checks the session with the request itself, and a refusal ends the sign-in.
+
+WebMCP is a Chrome origin trial. The tools work only with the Chrome flag on or with an origin-trial token. Other browsers ignore them. The code is in `src/webmcp.js`, `src/webmcpTools.js` and `src/webmcpWriteTools.js`.
 
 While the page's hide-numbers mode is on, every tool answers with an error instead of the data. A share-link view, which shows the numbers, does not count as hidden.
 

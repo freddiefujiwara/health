@@ -199,6 +199,8 @@ describe("app shell", () => {
         "list_body_composition",
         "list_daily_records",
         "list_lab_results",
+        "issue_share_link",
+        "revoke_share_link",
       ]);
       const { signal } = registerTool.mock.calls[0][1];
       expect(signal.aborted).toBe(false);

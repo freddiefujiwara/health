@@ -40,8 +40,9 @@ watch(
   { immediate: true },
 );
 
-// WebMCP: expose read-only tools to AI agents in the browser (no-op
-// where the browser has no modelContext).
+// WebMCP: expose the read tools and the owner-only share-link write
+// tools to AI agents in the browser (no-op where the browser has no
+// modelContext).
 let webMcpController = null;
 onMounted(() => {
   webMcpController = registerHealthWebMcpTools(healthStore, uiStore);
