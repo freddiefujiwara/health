@@ -208,7 +208,7 @@ describe("guarded health WebMCP tools on the real store", () => {
     const controller = registerHealthWebMcpTools(useHealthStore(), uiStore, {
       scope: { document: { modelContext: { registerTool } } },
     });
-    expect(registerTool).toHaveBeenCalledTimes(4);
+    expect(registerTool).toHaveBeenCalledTimes(6);
     controller.abort();
   });
 });

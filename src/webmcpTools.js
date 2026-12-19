@@ -1,8 +1,11 @@
 // WebMCP tools for the health dashboard: read-only views of the data the
 // pages already show, built from the health store (same sign-in / share
-// token and the same fetch as the screen). Nothing here writes data.
+// token and the same fetch as the screen). Nothing here writes data; the
+// owner-only write tools come from webmcpWriteTools.js and are
+// registered under the same guards.
 import { average, latestWithCarriedForward, recentRows } from "@/domain/stats";
 import { registerWebMcpTools, withPrivacyGuard, withSessionGuard } from "@/webmcp";
+import { createHealthWebMcpWriteTools } from "@/webmcpWriteTools";
 
 const READ_ONLY = { readOnlyHint: true };
 const NOT_LOADED_ERROR = "No health data. Sign in (or open a valid share link) first.";
@@ -233,7 +236,7 @@ export function createHealthWebMcpTools(store) {
 export function createGuardedHealthWebMcpTools(healthStore, uiStore) {
   return withSessionGuard(
     withPrivacyGuard(
-      createHealthWebMcpTools(healthStore),
+      [...createHealthWebMcpTools(healthStore), ...createHealthWebMcpWriteTools(healthStore)],
       () => uiStore.privateMode && !uiStore.privacySuspended,
     ),
     () => healthStore.webMcpSessionKey(),
