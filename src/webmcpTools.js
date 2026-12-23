@@ -185,7 +185,7 @@ export function createHealthWebMcpTools(store) {
         for (const row of data.steps) {
           entry(row.date).steps = row.steps;
         }
-        const records = [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+        const records = [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
         return { records: records.slice(0, days) };
       },
     },

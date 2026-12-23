@@ -17,7 +17,8 @@ const localFeaturedSlug = ref("");
 const activeFeatured = computed(() => {
   const slug = route?.params.labSlug ?? localFeaturedSlug.value;
   const entry = featured.value.find((e) => e.slug === slug) ?? featured.value[0];
-  return entry?.item ?? "";
+  // Only read from the tab list, which renders only when featured is non-empty.
+  return entry.item;
 });
 function selectFeatured(entry) {
   if (router) {
