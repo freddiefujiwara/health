@@ -71,10 +71,8 @@ const formatNextDose = (value) => (value ? value.replace("T", " ").slice(0, 16) 
 const cpapReports = computed(() => data.value?.cpapReports ?? []);
 const latestCpap = computed(() => cpapReports.value[cpapReports.value.length - 1] ?? null);
 const cpapHistory = computed(() => [...cpapReports.value].reverse());
+// Only read inside the template's v-if="latestCpap" section.
 const cpapCards = computed(() => {
-  if (!latestCpap.value) {
-    return [];
-  }
   const r = latestCpap.value;
   return [
     { label: "AHI", value: `${formatDecimal(r.ahi)} 回/時間`, sub: `無呼吸 ${formatDecimal(r.ai)} ・ 低呼吸 ${formatDecimal(r.hi)}`, public: true },
@@ -236,7 +234,7 @@ const predictionCards = computed(() => {
       <div class="card-grid" style="margin-bottom: 0">
         <section v-for="card in cpapCards" :key="card.label" class="card">
           <h2>{{ card.label }}</h2>
-          <p :class="card.public ? 'amount-value is-public' : 'amount-value'">{{ card.value }}</p>
+          <p class="amount-value is-public">{{ card.value }}</p>
           <p v-if="card.sub" class="meta">{{ card.sub }}</p>
         </section>
       </div>

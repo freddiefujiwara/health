@@ -22,13 +22,10 @@ const shareUrl = computed(() => {
   const base = `${window.location.origin}${import.meta.env.BASE_URL}overview`;
   return buildShareUrl(base, issued.value.token);
 });
-const secondsLeft = computed(() =>
-  issued.value ? shareSecondsLeft(issued.value.expiresAt, nowMs.value) : null,
-);
+// Only read inside the template's v-if="issued" block.
+const secondsLeft = computed(() => shareSecondsLeft(issued.value.expiresAt, nowMs.value));
 const remainingLabel = computed(() => formatShareRemaining(secondsLeft.value));
-const expiresLabel = computed(() =>
-  issued.value ? formatShareExpiry(issued.value.expiresAt) : "",
-);
+const expiresLabel = computed(() => formatShareExpiry(issued.value.expiresAt));
 
 async function updateQr() {
   if (!shareUrl.value) {
@@ -80,7 +77,6 @@ const copyFailed = ref(false);
 
 async function copyUrl() {
   const url = shareUrl.value;
-  if (!url) return;
   let success = false;
   try {
     await navigator.clipboard.writeText(url);
@@ -102,9 +98,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (timer) {
-    clearInterval(timer);
-  }
+  clearInterval(timer);
 });
 </script>
 
